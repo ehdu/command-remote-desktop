@@ -1,0 +1,16 @@
+# Gerados
+bin/
+obj/
+pronto/
+mac/build/
+mac/build.noindex/
+*.user
+.vs/
+.DS_Store
+
+# Desta maquina: nunca publicar
+mac/assinatura.senha
+mac/assinatura.keychain-db
+mac/registro.txt
+mac/*.log
+mac/icone-local.png

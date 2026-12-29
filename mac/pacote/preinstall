@@ -1,0 +1,20 @@
+#!/bin/bash
+# Antes de trocar o app: fecha o que estiver aberto e nao deixa ninguem sem acesso por acidente.
+dono=$(stat -f %Su /dev/console); id=$(id -u "$dono" 2>/dev/null) || exit 1
+[ "$id" -ge 500 ] || { echo "Entre na sua conta do Mac antes de instalar."; exit 1; }
+casa=$(dscl . -read "/Users/$dono" NFSHomeDirectory | sed 's/^NFSHomeDirectory: //')
+aviso() { launchctl asuser "$id" sudo -u "$dono" osascript -e 'on run a' -e 'display alert (item 1 of a) message (item 2 of a)' -e 'end run' "$1" "$2" >/dev/null 2>&1; }
+# As permissoes do macOS pertencem a assinatura. Se ela mudar, o macOS as pede de novo, e quem esta longe fica sem a tela.
+regra() { codesign -d -r- "$1" 2>/dev/null | sed -n 's/^designated => //p'; }
+nova=$(cat "$(dirname "$0")/assinatura.txt")
+for velho in "/Applications/Command Remote Desktop.app" "$casa/Applications/Command Remote Desktop.app"; do
+  [ -d "$velho" ] || continue
+  if [ "$(regra "$velho")" != "$nova" ] && netstat -an -p tcp | grep -E '[.]25250 .*ESTABLISHED' >/dev/null; then
+    aviso "Instale quando estiver na frente deste Mac" "Você está conectado à distância, e este instalador faria o macOS pedir as permissões de novo. Você ficaria sem a tela. Nada foi alterado."
+    echo "Conectado a distancia e com outra assinatura: nada foi alterado."; exit 1
+  fi
+done
+launchctl bootout "gui/$id/local.command-remote-desktop" 2>/dev/null
+for i in 1 2 3 4 5; do pgrep -x CommandRemote >/dev/null || break; sleep 1; done
+pkill -x CommandRemote 2>/dev/null
+exit 0
