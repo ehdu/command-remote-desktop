@@ -1524,12 +1524,12 @@ if CommandLine.arguments.contains("unidades") {
     let m = MenuDoMac(); var liberado = true
     m.permitido = { liberado }
     func situacao(_ e: Estado) -> String { m.estado = e; m.menuNeedsUpdate(m.menu); return m.alto.situacao.stringValue }
-    confere("menu pronto", situacao(.pronto) == Idioma.menu("Pronto para conectar") && m.alto.chave.state == .on)
+    confere("menu pronto", situacao(.pronto) == Idioma.menu("Pronto para conectar") && m.alto.chave.ligada)
     liberado = false; confere("menu sem permissao", situacao(.pronto) == Idioma.menu("Falta liberar permissões"))
     confere("menu conectado", situacao(.conectado) == Idioma.menu("Conectado"))
     confere("menu sem rede", situacao(.semRede) == Idioma.menu("Sem rede"))
     confere("menu esperando", situacao(.chaves) == Idioma.menu("Esperando o Mac liberar as chaves..."))
-    m.ligado = false; confere("menu desligado", situacao(.desligado) == Idioma.menu("Acesso remoto desligado") && m.alto.chave.state == .off)
+    m.ligado = false; confere("menu desligado", situacao(.desligado) == Idioma.menu("Acesso remoto desligado") && !m.alto.chave.ligada)
     var pediu: Bool?; m.aoLigar = { pediu = $0 }; m.alto.chave.performClick(nil); confere("chave do menu", pediu == true)
     confere("icones da barra", [Estado.pronto, .conectado, .desligado].allSatisfy { NSImage(systemSymbolName: App.simbolo($0), accessibilityDescription: nil) != nil })
     confere("dock", Dock.politica(janela: false, ocultar: true) == .accessory && Dock.politica(janela: true, ocultar: true) == .regular && Dock.politica(janela: false, ocultar: false) == .regular)

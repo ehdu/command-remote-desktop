@@ -16,9 +16,37 @@ enum Dock {
     static func aplicar() { NSApp.setActivationPolicy(politica(janela: !abertas.isEmpty, ocultar: ocultar)) }
 }
 
+/// A chave do macOS fica cinza em janela que nao esta ativa, e um menu nunca esta. Esta mostra a cor de destaque sempre que ligada.
+final class Chave: NSControl {
+    var ligada = true { didSet { if ligada != oldValue { animator().posicao = ligada ? 1 : 0 } } }
+    /// 0 = desligada, 1 = ligada; no meio, a caminho.
+    @objc dynamic var posicao: CGFloat = 1 { didSet { needsDisplay = true } }
+    override static func defaultAnimation(forKey k: NSAnimatablePropertyKey) -> Any? {
+        guard k == "posicao" else { return super.defaultAnimation(forKey: k) }
+        let a = CABasicAnimation(); a.duration = 0.18; return a
+    }
+    override var intrinsicContentSize: NSSize { NSSize(width: 42, height: 24) }
+    override func draw(_ r: NSRect) {
+        let b = bounds, fundo = NSBezierPath(roundedRect: b, xRadius: b.height / 2, yRadius: b.height / 2)
+        NSColor.tertiaryLabelColor.setFill(); fundo.fill()
+        NSColor.controlAccentColor.withAlphaComponent(posicao).setFill(); fundo.fill()
+        let l = b.height - 4
+        NSColor.white.setFill(); NSBezierPath(ovalIn: NSRect(x: 2 + (b.width - l - 4) * posicao, y: 2, width: l, height: l)).fill()
+    }
+    override func acceptsFirstMouse(for e: NSEvent?) -> Bool { true }
+    override func mouseDown(with e: NSEvent) {} // sem isto o mouseUp nao vem para ca
+    override func mouseUp(with e: NSEvent) { if bounds.contains(convert(e.locationInWindow, from: nil)) { performClick(nil) } }
+    override func performClick(_ s: Any?) { ligada.toggle(); sendAction(action, to: target) }
+    override func isAccessibilityElement() -> Bool { true }
+    override func accessibilityRole() -> NSAccessibility.Role? { .checkBox }
+    override func accessibilitySubrole() -> NSAccessibility.Subrole? { .switch }
+    override func accessibilityValue() -> Any? { ligada ? 1 : 0 }
+    override func accessibilityPerformPress() -> Bool { performClick(nil); return true }
+}
+
 /// O alto do menu: nome, situacao e a chave do acesso remoto.
 final class Cabecalho: NSView {
-    let situacao = NSTextField(labelWithString: ""), chave = NSSwitch()
+    let situacao = NSTextField(labelWithString: ""), chave = Chave()
     init() {
         super.init(frame: NSRect(x: 0, y: 0, width: 290, height: 46))
         autoresizingMask = .width
@@ -69,10 +97,10 @@ final class MenuDoMac: NSObject, NSMenuDelegate {
         }
         alto.situacao.stringValue = Idioma.menu(texto)
         alto.situacao.textColor = atencao ? .systemOrange : .secondaryLabelColor
-        alto.chave.state = ligado ? .on : .off
+        alto.chave.ligada = ligado
     }
 
-    @objc private func mudarChave() { aoLigar(alto.chave.state == .on) }
+    @objc private func mudarChave() { aoLigar(alto.chave.ligada) }
     @objc private func configurar() { aoConfigurar() }
     @objc private func sair() { aoSair() }
 }
