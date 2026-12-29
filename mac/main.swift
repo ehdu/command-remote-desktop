@@ -740,7 +740,7 @@ final class Servidor {
     private var energia: IOPMAssertionID = 0
     private var atividade: NSObjectProtocol?
     private var travando = false // o app caiu no meio de uma sessao: bloqueia o Mac antes de atender alguem
-    var aoMudar: (String) -> Void = { _ in }
+    var aoMudar: (Estado) -> Void = { _ in }
 
     private func aCada(_ s: Double, _ f: @escaping () -> Void) {
         let t = DispatchSource.makeTimerSource(queue: fila)
@@ -837,8 +837,8 @@ final class Servidor {
     /// Atende em todas as redes deste Mac, sempre com TLS e com a identidade dele. Quem pode falar com ele, `receber` decide.
     private func abrirPorta() {
         if travando { return }
-        if identidade == nil { identidade = Identidade.abrir() }
-        guard let identidade else { aoMudar(Idioma.menu("Esperando o Mac liberar as chaves...")); return }
+        if identidade == nil { aoMudar(.chaves); identidade = Identidade.abrir() } // o macOS pode perguntar na tela e parar aqui ate alguem responder
+        guard let identidade else { return }
         let ip = ipTailscale() ?? ipLocal()
         if escuta != nil {
             if ip != ipAtual { ipAtual = ip; if cliente == nil { mostrarPronto() } }
@@ -876,7 +876,7 @@ final class Servidor {
         escuta = l
         l.start(queue: fila)
     }
-    private func mostrarPronto() { aoMudar(ipAtual.map { Idioma.menu("Pronto em") + " \($0)" } ?? Idioma.menu("Sem rede")) }
+    private func mostrarPronto() { aoMudar(ipAtual == nil ? .semRede : .pronto) }
 
     private func receber(_ c: NWConnection) {
         guard deRedePropria(c.endpoint) else { log("recusado, veio da internet"); c.cancel(); return }
@@ -1043,13 +1043,12 @@ final class Servidor {
         var id: IOPMAssertionID = 0
         IOPMAssertionDeclareUserActivity("Command Remote Desktop" as CFString, kIOPMUserActiveLocal, &id)
         enviar(Msg.resposta, Data([1]) + Data((AXIsProcessTrusted() ? "" : Idioma.aviso("Libere a Acessibilidade para usar mouse e teclado.")).utf8))
-        let minha = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
-        enviar(Msg.versao, (try? JSONEncoder().encode(["protocolo": "\(Protocolo.atual)", "versao": minha])) ?? Data()) // um Windows antigo ignora
+        enviar(Msg.versao, (try? JSONEncoder().encode(["protocolo": "\(Protocolo.atual)", "versao": VERSAO_DO_APP])) ?? Data()) // um Windows antigo ignora
         if let fundo { enviar(Msg.fundo, fundo) }
         // Sem isto o macOS desacelera o app, por ele ficar em segundo plano (App Nap).
         atividade = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .latencyCritical], reason: "Command Remote Desktop conectado")
         log("conectado: \(c.endpoint)")
-        aoMudar(Idioma.menu("Conectado"))
+        aoMudar(.conectado)
         video.mudarLimite(maxMbps)
         pausado = false; imagens = []; saindo = false; menorRecente = 1; puladosMedindo = 0; puladosSemSaida = 0
         atrasos = []; saidas = []; menorAtraso = 1; mandados = 0; entregues = 0; sondando = true; sozinho = false; quedas = 0; antesDaQueda = 0; pico = 0; capacidade = 0
@@ -1341,13 +1340,11 @@ final class Servidor {
 final class App: NSObject, NSApplicationDelegate {
     private let servidor = Servidor()
     private var item: NSStatusItem!
-    private let estado = NSMenuItem(title: Idioma.menu("Iniciando..."), action: nil, keyEquivalent: "")
+    private let menu = MenuDoMac()
     private var desligando = false, sinais: [DispatchSourceSignal] = []
     private let boasVindas = JanelaBoasVindas()
-    private let codigo = NSMenuItem(title: "", action: #selector(mostrarCodigo), keyEquivalent: "")
-    @objc private func mostrarCodigo() { boasVindas.abrir(.pronto) }
     /// Quem esta longe perderia o acesso: o app so volta quando alguem o abre no Mac ou o Mac reinicia.
-    @objc private func sair() {
+    private func sair() {
         if servidor.ocupado {
             let a = NSAlert()
             a.messageText = Idioma.menu("Sair e cortar o acesso remoto?")
@@ -1359,7 +1356,11 @@ final class App: NSObject, NSApplicationDelegate {
         }
         NSApp.terminate(nil)
     }
-    @objc private func configurar() { boasVindas.abrir(.permissoes) }
+    /// Com alguem conectado o icone fica cheio: da para ver sem abrir o menu.
+    private func mostrar(_ e: Estado) {
+        menu.estado = e
+        item.button?.image = NSImage(systemSymbolName: e == .conectado ? "rectangle.fill.on.rectangle.fill" : "rectangle.on.rectangle", accessibilityDescription: "Command Remote Desktop")
+    }
 
     private func aoSinal(_ s: Int32, _ f: @escaping () -> Void) {
         signal(s, SIG_IGN)
@@ -1379,19 +1380,16 @@ final class App: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ n: Notification) {
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        item.button?.image = NSImage(systemSymbolName: "rectangle.on.rectangle", accessibilityDescription: "Command Remote Desktop")
-        let m = NSMenu()
-        m.addItem(estado)
-        m.addItem(.separator())
-        m.addItem(codigo); codigo.target = self; codigo.isHidden = true
-        m.addItem(withTitle: Idioma.menu("Configurar este Mac..."), action: #selector(configurar), keyEquivalent: "").target = self
-        m.addItem(withTitle: Idioma.menu("Sair do Command Remote Desktop"), action: #selector(sair), keyEquivalent: "").target = self
-        item.menu = m
+        menu.aoConfigurar = { [unowned self] in boasVindas.abrir(.permissoes) }
+        menu.aoVerDados = { [unowned self] in boasVindas.abrir(.pronto) }
+        menu.aoSair = { [unowned self] in sair() }
+        item.menu = menu.menu
+        mostrar(.iniciando)
         #if !TESTE
         boasVindas.abrirSePreciso()
         #endif
         log("tela=\(CGPreflightScreenCaptureAccess()) acessibilidade=\(AXIsProcessTrusted())")
-        servidor.aoMudar = { t in DispatchQueue.main.async { self.estado.title = t; if let c = Identidade.codigo { self.codigo.title = Idioma.menu("Código deste Mac:") + " " + c; self.codigo.isHidden = false } } }
+        servidor.aoMudar = { e in DispatchQueue.main.async { self.mostrar(e) } }
         servidor.iniciar()
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.willPowerOffNotification, object: nil, queue: .main) { [unowned self] _ in log("o Mac vai desligar ou reiniciar"); desligando = true }
         aoSinal(SIGTERM) { [unowned self] in avisarSaida(); exit(1) }
@@ -1442,6 +1440,18 @@ if CommandLine.arguments.contains("unidades") {
     func ip(_ a: UInt32, _ b: UInt32, _ c: UInt32, _ d: UInt32) -> Bool { deRedePropria(a << 24 | b << 16 | c << 8 | d) }
     confere("redes proprias", ip(10, 0, 0, 1) && ip(172, 16, 0, 1) && ip(172, 31, 9, 9) && ip(192, 168, 1, 1) && ip(100, 64, 0, 1) && ip(100, 127, 0, 1) && ip(127, 0, 0, 1))
     confere("internet", !ip(8, 8, 8, 8) && !ip(172, 32, 0, 1) && !ip(100, 128, 0, 1) && !ip(192, 169, 0, 1))
+    let m = MenuDoMac(); var ipFalso: String? = "100.64.0.1", liberado = true
+    m.lerEndereco = { ipFalso }; m.permitido = { liberado }
+    func titulos() -> [String] { m.menuNeedsUpdate(m.menu); return m.menu.items.filter { !$0.isHidden && !$0.isSeparatorItem }.map(\.title) }
+    m.estado = .pronto
+    confere("menu pronto", titulos().first == Idioma.menu("Pronto para conectar") && titulos().contains(Idioma.menu("Copiar endereço:") + " 100.64.0.1"))
+    confere("menu com versao", titulos().contains { $0.hasPrefix(Idioma.menu("Versão")) })
+    liberado = false; confere("menu sem permissao", titulos().first == Idioma.menu("Falta liberar permissões"))
+    m.estado = .conectado; confere("menu conectado", titulos().first == Idioma.menu("Conectado"))
+    ipFalso = nil; m.estado = .semRede; confere("menu sem rede", titulos().first == Idioma.menu("Sem rede") && !titulos().contains { $0.hasPrefix(Idioma.menu("Copiar endereço:")) })
+    m.estado = .chaves; confere("menu esperando", titulos().first == Idioma.menu("Esperando o Mac liberar as chaves..."))
+    confere("icones do menu", m.menu.items.allSatisfy { $0.action == nil || $0.image != nil } && NSImage(systemSymbolName: "rectangle.fill.on.rectangle.fill", accessibilityDescription: nil) != nil)
+    for t in ["Copiar endereço:", "Versão", "Falta liberar permissões", "Pronto para conectar"] { confere("traducao de \(t)", Idioma.textos[t] != nil) }
     print("unidades testadas, erros: \(ruins)")
     exit(ruins == 0 ? 0 : 1)
 }

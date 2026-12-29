@@ -1,0 +1,62 @@
+// O menu da barra de menus: como o app esta, o que usar no Windows e a versao.
+import AppKit
+
+let VERSAO_DO_APP = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
+
+enum Estado { case iniciando, chaves, semRede, pronto, conectado }
+
+final class MenuDoMac: NSObject, NSMenuDelegate {
+    let menu = NSMenu()
+    var aoConfigurar: () -> Void = {}, aoVerDados: () -> Void = {}, aoSair: () -> Void = {}
+    var estado = Estado.iniciando { didSet { atualizar() } }
+    /// Trocaveis nos testes.
+    var lerEndereco: () -> String? = { ipTailscale() ?? ipLocal() }
+    var permitido: () -> Bool = { CGPreflightScreenCaptureAccess() && AXIsProcessTrusted() }
+
+    private var ip: String?, faltaPermissao = false
+    private let situacao = NSMenuItem(title: "", action: #selector(verSituacao), keyEquivalent: "")
+    private let endereco = NSMenuItem(title: "", action: #selector(copiarEndereco), keyEquivalent: "")
+    private let codigo = NSMenuItem(title: "", action: #selector(verDados), keyEquivalent: "")
+
+    override init() {
+        super.init()
+        menu.delegate = self
+        por(situacao, nil); menu.addItem(.separator())
+        por(endereco, "doc.on.doc"); por(codigo, "checkmark.shield"); menu.addItem(.separator())
+        por(NSMenuItem(title: Idioma.menu("Configurar este Mac..."), action: #selector(configurar), keyEquivalent: ""), "gearshape"); menu.addItem(.separator())
+        menu.addItem(NSMenuItem(title: Idioma.menu("Versão") + " " + VERSAO_DO_APP, action: nil, keyEquivalent: ""))
+        por(NSMenuItem(title: Idioma.menu("Sair do Command Remote Desktop"), action: #selector(sair), keyEquivalent: ""), "power")
+        atualizar()
+    }
+    private func por(_ i: NSMenuItem, _ simbolo: String?) {
+        i.target = self
+        if let simbolo { i.image = NSImage(systemSymbolName: simbolo, accessibilityDescription: nil) }
+        menu.addItem(i)
+    }
+
+    func menuNeedsUpdate(_ m: NSMenu) { atualizar() } // rede e permissoes podem ter mudado desde a ultima vez
+
+    func atualizar() {
+        ip = lerEndereco(); faltaPermissao = !permitido()
+        let (texto, cor): (String, NSColor) = switch estado {
+        case .iniciando: ("Iniciando...", .systemGray)
+        case .chaves: ("Esperando o Mac liberar as chaves...", .systemOrange)
+        case .conectado: ("Conectado", .systemBlue)
+        case .semRede: ("Sem rede", .systemOrange)
+        case .pronto: faltaPermissao ? ("Falta liberar permissões", .systemOrange) : ("Pronto para conectar", .systemGreen)
+        }
+        situacao.title = Idioma.menu(texto)
+        situacao.image = NSImage(systemSymbolName: "circle.fill", accessibilityDescription: nil)?.withSymbolConfiguration(.init(paletteColors: [cor]))
+        endereco.title = Idioma.menu("Copiar endereço:") + " " + (ip ?? ""); endereco.isHidden = ip == nil
+        codigo.title = Idioma.menu("Código deste Mac:") + " " + (Identidade.codigo ?? ""); codigo.isHidden = Identidade.codigo == nil
+    }
+
+    @objc private func verSituacao() { faltaPermissao ? aoConfigurar() : aoVerDados() }
+    @objc private func copiarEndereco() {
+        guard let ip else { return }
+        NSPasteboard.general.clearContents(); NSPasteboard.general.setString(ip, forType: .string)
+    }
+    @objc private func verDados() { aoVerDados() }
+    @objc private func configurar() { aoConfigurar() }
+    @objc private func sair() { aoSair() }
+}
