@@ -14,13 +14,19 @@
 - [ ] Arrastar arquivos para dentro da janela
 - [ ] Melhor comportamento em redes móveis fracas
 - [ ] Duas pessoas no mesmo Mac, cada uma na sua conta (precisa de pesquisa: o macOS pode não permitir captura e teclado em uma sessão em segundo plano)
-- [ ] Microfone do PC no Mac
 - [ ] Acordar um Mac em repouso
-- [ ] Macs com Intel
 - [ ] Mais idiomas
 - [ ] App do Windows assinado, por um programa gratuito para código aberto
-- [ ] Instalador do Mac assinado e autenticado pela Apple, quando o projeto puder pagar
 - [ ] Atualização automática, depois das assinaturas
+
+## Compromisso: a assinatura da Apple
+- [ ] App e instalador do Mac **assinados e autenticados pela Apple**
+
+Isso vai ser feito. Ainda não foi por um único motivo: custo. A Apple cobra US$ 99 por ano, e o projeto não pode pagar agora. Ainda não há data. Até lá, o macOS avisa na primeira vez que você abre o instalador e pode pedir de novo a permissão do chaveiro depois de uma atualização.
+
+## Fora dos planos
+- Macs com Intel: só Macs com chip Apple são atendidos
+- Microfone do PC no Mac
 
 ## Feito
 - [x] O Mac é bloqueado mesmo se o app dele fechar ou cair no meio de uma sessão

@@ -65,7 +65,7 @@ Check whether there are ready-made files under [Releases](https://github.com/ehd
 <details>
 <summary><b>With the ready-made files</b>: the warnings you will see and what to do</summary>
 
-The project does not pay for Apple's and Microsoft's signatures, so both systems warn you the first time. Download only from this repository's Releases page.
+The files do not have Apple's and Microsoft's paid signatures yet. Apple's [will come](ROADMAP.md#committed-the-apple-signature); for now, the project cannot pay for it. Until then, both systems warn you the first time. Download only from this repository's Releases page.
 
 **On the Mac**, sitting in front of it:
 1. Open the `.pkg`. macOS says it could not verify the file: close the warning.

@@ -65,7 +65,7 @@ Veja se já há arquivos prontos em [Releases](https://github.com/ehdu/command-r
 <details>
 <summary><b>Com os arquivos prontos</b>: os avisos que aparecem e o que fazer</summary>
 
-O projeto não paga pelas assinaturas da Apple e da Microsoft, por isso os dois sistemas avisam na primeira vez. Baixe só da página de Releases deste repositório.
+Os arquivos ainda não têm as assinaturas pagas da Apple e da Microsoft. A da Apple [vai ser feita](ROADMAP.pt-BR.md#compromisso-a-assinatura-da-apple); por enquanto, o projeto não pode pagar. Até lá, os dois sistemas avisam na primeira vez. Baixe só da página de Releases deste repositório.
 
 **No Mac**, sentado na frente dele:
 1. Abra o `.pkg`. O macOS diz que não conseguiu verificar o arquivo: feche o aviso.

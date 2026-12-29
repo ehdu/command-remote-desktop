@@ -14,13 +14,19 @@ An order of intent, not a promise of dates. Have an opinion? Open an issue.
 - [ ] Drag files into the window
 - [ ] Better behaviour on weak mobile networks
 - [ ] Two people on the same Mac, each in their own account (needs research: macOS may not allow capture and input in a background session)
-- [ ] Microphone from the PC to the Mac
 - [ ] Wake a sleeping Mac
-- [ ] Intel Macs
 - [ ] More languages
 - [ ] Signed Windows app, through a free programme for open source
-- [ ] Mac installer signed and notarized by Apple, when the project can pay for it
 - [ ] Automatic updates, after the signatures
+
+## Committed: the Apple signature
+- [ ] Mac app and installer **signed and notarized by Apple**
+
+This will be done. It is not done now for one reason only: cost. Apple charges US$99 a year, and the project cannot pay for it at the moment. There is no date yet. Until then, macOS warns you the first time you open the installer, and it may ask for the keychain permission again after an update.
+
+## Not planned
+- Intel Macs: only Macs with an Apple chip are supported
+- Microphone from the PC to the Mac
 
 ## Done
 - [x] The Mac is locked even if its app quits or crashes during a session
