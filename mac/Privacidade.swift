@@ -65,6 +65,7 @@ enum Pendencia {
     static var existe: Bool {
         guard let t = try? String(contentsOf: onde, encoding: .utf8) else { return false }
         if t == ligacao { return true }
+        log("marca de bloqueio de antes de o Mac reiniciar: ignorada")
         limpar()
         return false
     }

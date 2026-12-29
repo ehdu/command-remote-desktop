@@ -7,6 +7,7 @@ def confere(nome, ok):
     global ruins
     print("ok  " if ok else "ERRO", nome)
     ruins += not ok
+    if not ok: print("--- registro\n" + a.texto() + "---")
 
 class App:
     def __init__(self):
@@ -53,6 +54,8 @@ a = App()
 s = entrar(bloquear="1"); t, d = ler(s); confere("Windows antigo, sem versao, ainda entra", t == 129 and d[:1] == b"\x01")
 a.esperar("conectado:", 3); time.sleep(0.5)
 r = a.matar(signal.SIGKILL); confere("na queda nada bloqueia na hora", "BLOQUEARIA" not in r)
+marca = os.path.join(tempfile.gettempdir(), "command-remote-teste-bloquear")
+print("marca em disco:", open(marca).read() if os.path.exists(marca) else "nao ha", "| registro:", r)
 a = App()
 r = a.texto(); confere("ao reabrir, bloqueia antes de atender", "BLOQUEARIA" in r and r.index("mac bloqueado: sim") < r.index("escutando em"))
 r = a.matar(signal.SIGTERM); confere("e uma vez so", r.count("BLOQUEARIA") == 1)

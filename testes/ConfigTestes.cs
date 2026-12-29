@@ -66,13 +66,14 @@ public sealed class ConfigTestes : IDisposable
     }
 
     [Fact]
-    public async Task OcupadoPorUmInstanteELido()
+    public void OcupadoPorUmInstanteELido()
     {
         Guardar("mac1");
         var f = File.Open(Arquivo, FileMode.Open, FileAccess.Read, FileShare.None);
-        var solta = Task.Run(async () => { await Task.Delay(60); f.Dispose(); });
+        var solta = new Thread(() => { Thread.Sleep(60); f.Dispose(); }); // linha propria: a fila de tarefas demora numa maquina ocupada
+        solta.Start();
         Assert.Equal(["mac1"], Lidos());
-        await solta;
+        solta.Join();
     }
 
     [Fact]
