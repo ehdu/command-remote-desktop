@@ -12,7 +12,7 @@
 
 Command Remote Desktop has two parts: a small app on the **Mac** you want to reach, and a single `.exe` on the **Windows** PC in front of you. They talk directly and encrypted, on your home network or over a VPN of yours such as [Tailscale](https://tailscale.com). The app needs no account; Tailscale, if you use it, has its own.
 
-> **Status: early (0.1.0).** Tested on few machines.
+> **Status: early (0.0.11).** Tested on few machines.
 
 ## Features
 
@@ -117,7 +117,7 @@ cd command-remote-desktop\windows
 powershell -ExecutionPolicy Bypass -File publicar.ps1
 ```
 
-Open `Command Remote Desktop Connection.exe`, inside `pronto`, in the folder with the version number. It is one file, so you can copy it anywhere. The app is unsigned: Windows may warn you the first time you open a copy that came from another computer.
+Open `Command Remote Desktop Connection.exe`, inside `pronto`. It is one file, so you can copy it anywhere. The app is unsigned: Windows may warn you the first time you open a copy that came from another computer.
 
 ### 3. Connect
 

@@ -12,6 +12,8 @@ cp pacote/preinstall pacote/postinstall "$P/scripts/"; chmod 755 "$P/scripts/"*
 # Sem isto o instalador poria o app em cima de outra copia, em vez de na pasta Aplicativos.
 pkgbuild --analyze --root "$P/raiz" "$P/partes.plist" >/dev/null
 plutil -replace 0.BundleIsRelocatable -bool false "$P/partes.plist"
+# Sem isto o instalador pularia o app, sem avisar, quando o instalado tem numero maior.
+plutil -replace 0.BundleIsVersionChecked -bool false "$P/partes.plist"
 pkgbuild --root "$P/raiz" --component-plist "$P/partes.plist" --scripts "$P/scripts" --install-location /Applications --identifier local.command-remote-desktop.pkg --version "$V" "$P/app.pkg" >/dev/null
 cat > "$P/distribuicao.xml" <<X
 <?xml version="1.0" encoding="utf-8"?>
