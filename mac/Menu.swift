@@ -1,4 +1,4 @@
-// O menu da barra de menus: como o app esta, a chave que liga e desliga o acesso, os ajustes e a versao.
+// O menu da barra de menus: como o app esta, a chave que liga e desliga o acesso, e os ajustes.
 import AppKit
 
 let VERSAO_DO_APP = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
@@ -52,8 +52,6 @@ final class MenuDoMac: NSObject, NSMenuDelegate {
         alto.chave.target = self; alto.chave.action = #selector(mudarChave)
         menu.addItem(.separator())
         menu.addItem(withTitle: Idioma.menu("Configurar"), action: #selector(configurar), keyEquivalent: "").target = self
-        menu.addItem(.separator())
-        menu.addItem(withTitle: Idioma.menu("Versão") + " " + VERSAO_DO_APP, action: nil, keyEquivalent: "")
         menu.addItem(withTitle: Idioma.menu("Sair"), action: #selector(sair), keyEquivalent: "").target = self
         atualizar()
     }

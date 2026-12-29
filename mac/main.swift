@@ -1531,7 +1531,6 @@ if CommandLine.arguments.contains("unidades") {
     confere("menu esperando", situacao(.chaves) == Idioma.menu("Esperando o Mac liberar as chaves..."))
     m.ligado = false; confere("menu desligado", situacao(.desligado) == Idioma.menu("Acesso remoto desligado") && m.alto.chave.state == .off)
     var pediu: Bool?; m.aoLigar = { pediu = $0 }; m.alto.chave.performClick(nil); confere("chave do menu", pediu == true)
-    confere("menu com versao", m.menu.items.contains { $0.title.hasPrefix(Idioma.menu("Versão")) })
     confere("icones da barra", [Estado.pronto, .conectado, .desligado].allSatisfy { NSImage(systemSymbolName: App.simbolo($0), accessibilityDescription: nil) != nil })
     confere("dock", Dock.politica(janela: false, ocultar: true) == .accessory && Dock.politica(janela: true, ocultar: true) == .regular && Dock.politica(janela: false, ocultar: false) == .regular)
     confere("idioma", Idioma.preferido(["pt-BR", "en"]) == "pt" && Idioma.preferido(["fr-FR", "es-419", "en"]) == "es" && Idioma.preferido(["en-US"]) == "en" && Idioma.preferido(["fr-FR"]) == "en" && Idioma.preferido([]) == "en")
