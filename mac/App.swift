@@ -12,10 +12,10 @@ final class App: NSObject, NSApplicationDelegate {
         #if !TESTE
         if menu.estado == .conectado && !desligando {
             let a = NSAlert()
-            a.messageText = Idioma.menu("Sair e cortar o acesso remoto?")
-            a.informativeText = Idioma.menu("Há alguém conectado. Para voltar a conectar, será preciso abrir o app neste Mac.")
+            a.messageText = Idioma.menu("Sair e perder o acesso a este Mac?")
+            a.informativeText = Idioma.menu("A conexão cai na hora, e ninguém entra de longe até alguém abrir o app na frente deste Mac. Para só encerrar a sessão, feche a janela no Windows.")
             a.addButton(withTitle: Idioma.menu("Cancelar"))
-            a.addButton(withTitle: Idioma.menu("Sair")).hasDestructiveAction = true
+            a.addButton(withTitle: Idioma.menu("Sair mesmo assim")).hasDestructiveAction = true
             NSApp.activate(ignoringOtherApps: true)
             guard a.runModal() == .alertSecondButtonReturn else { return .terminateCancel }
         }
