@@ -2,8 +2,9 @@
 import Foundation
 
 enum Idioma {
-    /// Do menu do Mac.
-    static let sistema = escolher(Locale.preferredLanguages.first ?? "en")
+    /// Do menu do Mac: a primeira lingua da lista do sistema que o app fala. Da para trocar so neste app em Ajustes > Geral > Idioma e Regiao.
+    static let sistema = preferido(Locale.preferredLanguages)
+    static func preferido(_ lista: [String]) -> String { lista.first { l in ["pt", "en", "es"].contains { l == $0 || l.hasPrefix($0 + "-") } }.map(escolher) ?? "en" }
     /// De quem esta conectado: vem do Windows, para os avisos aparecerem na lingua de la.
     static var cliente = sistema
 
@@ -35,6 +36,7 @@ enum Idioma {
         "Conectado": ("Connected", "Conectado"),
         "Copiar endereço:": ("Copy address:", "Copiar dirección:"),
         "Falta liberar permissões": ("Permissions still needed", "Faltan permisos"),
+        "Ocultar o ícone do Dock ao fechar a janela": ("Hide the Dock icon when the window is closed", "Ocultar el icono del Dock al cerrar la ventana"),
         "Versão": ("Version", "Versión"),
         "Iniciando...": ("Starting...", "Iniciando..."),
         "Configurar este Mac...": ("Set up this Mac...", "Configurar este Mac..."),

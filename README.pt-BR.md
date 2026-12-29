@@ -41,6 +41,7 @@ O Command Remote Desktop tem duas partes: um app pequeno no **Mac** que você qu
 - Reconecta sozinha depois de uma queda
 - Guarda vários Macs, cada um com o seu nome e as suas opções
 - Português, inglês e espanhol, conforme o idioma do seu Windows e do seu Mac
+- No Mac, fica na barra de menus; o ícone do Dock pode sumir ou ficar fixo
 - Temas claro e escuro no estilo do Windows 11, iguais ao do Windows ou à sua escolha
 - Abre junto com a sessão do Mac, e a janela fecha sozinha quando ele reinicia
 

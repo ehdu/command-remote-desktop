@@ -5,9 +5,17 @@ let VERSAO_DO_APP = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as
 
 enum Estado { case iniciando, chaves, semRede, pronto, conectado }
 
+/// O icone no Dock: sempre com a janela aberta, para ela nao se perder; com ela fechada, so se a pessoa quiser.
+enum Dock {
+    private static let chave = "iconeFixoNoDock"
+    static var ocultar: Bool { get { !UserDefaults.standard.bool(forKey: chave) } set { UserDefaults.standard.set(!newValue, forKey: chave) } }
+    static func politica(janela: Bool, ocultar: Bool) -> NSApplication.ActivationPolicy { janela || !ocultar ? .regular : .accessory }
+    static func aplicar(janela: Bool) { NSApp.setActivationPolicy(politica(janela: janela, ocultar: ocultar)) }
+}
+
 final class MenuDoMac: NSObject, NSMenuDelegate {
     let menu = NSMenu()
-    var aoConfigurar: () -> Void = {}, aoVerDados: () -> Void = {}, aoSair: () -> Void = {}
+    var aoConfigurar: () -> Void = {}, aoVerDados: () -> Void = {}, aoSair: () -> Void = {}, aoMudarDock: () -> Void = {}
     var estado = Estado.iniciando { didSet { atualizar() } }
     /// Trocaveis nos testes.
     var lerEndereco: () -> String? = { ipTailscale() ?? ipLocal() }
@@ -16,6 +24,7 @@ final class MenuDoMac: NSObject, NSMenuDelegate {
     private var ip: String?, faltaPermissao = false
     private let situacao = NSMenuItem(title: "", action: #selector(verSituacao), keyEquivalent: "")
     private let endereco = NSMenuItem(title: "", action: #selector(copiarEndereco), keyEquivalent: "")
+    private let dock = NSMenuItem(title: Idioma.menu("Ocultar o ícone do Dock ao fechar a janela"), action: #selector(mudarDock), keyEquivalent: "")
     private let codigo = NSMenuItem(title: "", action: #selector(verDados), keyEquivalent: "")
 
     override init() {
@@ -23,7 +32,8 @@ final class MenuDoMac: NSObject, NSMenuDelegate {
         menu.delegate = self
         por(situacao, nil); menu.addItem(.separator())
         por(endereco, "doc.on.doc"); por(codigo, "checkmark.shield"); menu.addItem(.separator())
-        por(NSMenuItem(title: Idioma.menu("Configurar este Mac..."), action: #selector(configurar), keyEquivalent: ""), "gearshape"); menu.addItem(.separator())
+        por(NSMenuItem(title: Idioma.menu("Configurar este Mac..."), action: #selector(configurar), keyEquivalent: ""), "gearshape")
+        por(dock, "dock.rectangle"); menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: Idioma.menu("Versão") + " " + VERSAO_DO_APP, action: nil, keyEquivalent: ""))
         por(NSMenuItem(title: Idioma.menu("Sair do Command Remote Desktop"), action: #selector(sair), keyEquivalent: ""), "power")
         atualizar()
@@ -45,6 +55,7 @@ final class MenuDoMac: NSObject, NSMenuDelegate {
         case .semRede: ("Sem rede", .systemOrange)
         case .pronto: faltaPermissao ? ("Falta liberar permissões", .systemOrange) : ("Pronto para conectar", .systemGreen)
         }
+        dock.state = Dock.ocultar ? .on : .off
         situacao.title = Idioma.menu(texto)
         situacao.image = NSImage(systemSymbolName: "circle.fill", accessibilityDescription: nil)?.withSymbolConfiguration(.init(paletteColors: [cor]))
         endereco.title = Idioma.menu("Copiar endereço:") + " " + (ip ?? ""); endereco.isHidden = ip == nil
@@ -56,6 +67,7 @@ final class MenuDoMac: NSObject, NSMenuDelegate {
         guard let ip else { return }
         NSPasteboard.general.clearContents(); NSPasteboard.general.setString(ip, forType: .string)
     }
+    @objc private func mudarDock() { Dock.ocultar.toggle(); aoMudarDock() }
     @objc private func verDados() { aoVerDados() }
     @objc private func configurar() { aoConfigurar() }
     @objc private func sair() { aoSair() }

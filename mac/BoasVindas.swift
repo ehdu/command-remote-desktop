@@ -234,6 +234,7 @@ struct TelaBoasVindas: View {
 
 final class JanelaBoasVindas: NSObject, NSWindowDelegate {
     private var janela: NSWindow?, situacao: Situacao?
+    var aberta: Bool { janela != nil }
 
     /// Abre se faltar permissao, ou se a pessoa parou no meio. Num Mac ja configurado, nao aparece.
     func abrirSePreciso() {
@@ -248,7 +249,7 @@ final class JanelaBoasVindas: NSObject, NSWindowDelegate {
             j.isReleasedWhenClosed = false; j.delegate = self; j.center()
             (janela, situacao) = (j, s)
             s.acompanhar()
-            NSApp.setActivationPolicy(.regular) // enquanto isso fica no Dock, para nao se perder atras dos Ajustes
+            Dock.aplicar(janela: true) // enquanto isso fica no Dock, para nao se perder atras dos Ajustes
         }
         NSApp.activate(ignoringOtherApps: true)
         janela?.makeKeyAndOrderFront(nil)
@@ -258,6 +259,6 @@ final class JanelaBoasVindas: NSObject, NSWindowDelegate {
         if CGPreflightScreenCaptureAccess() && AXIsProcessTrusted() { UserDefaults.standard.removeObject(forKey: Situacao.chave) }
         situacao?.parar()
         (janela, situacao) = (nil, nil)
-        NSApp.setActivationPolicy(.accessory)
+        Dock.aplicar(janela: false)
     }
 }

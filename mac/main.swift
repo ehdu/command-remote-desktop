@@ -1251,7 +1251,6 @@ final class Servidor {
     }
 
     /// Alguem conectado agora? Quem chama e o menu, na linha principal.
-    var ocupado: Bool { fila.sync { cliente != nil } }
 
     private func ajustarQualidade() {
         guard cliente != nil else { return }
@@ -1344,17 +1343,19 @@ final class App: NSObject, NSApplicationDelegate {
     private var desligando = false, sinais: [DispatchSourceSignal] = []
     private let boasVindas = JanelaBoasVindas()
     /// Quem esta longe perderia o acesso: o app so volta quando alguem o abre no Mac ou o Mac reinicia.
-    private func sair() {
-        if servidor.ocupado {
+    func applicationShouldTerminate(_ s: NSApplication) -> NSApplication.TerminateReply {
+        #if !TESTE
+        if menu.estado == .conectado && !desligando {
             let a = NSAlert()
             a.messageText = Idioma.menu("Sair e cortar o acesso remoto?")
             a.informativeText = Idioma.menu("Há alguém conectado. Para voltar a conectar, será preciso abrir o app neste Mac.")
             a.addButton(withTitle: Idioma.menu("Cancelar"))
             a.addButton(withTitle: Idioma.menu("Sair")).hasDestructiveAction = true
             NSApp.activate(ignoringOtherApps: true)
-            guard a.runModal() == .alertSecondButtonReturn else { return }
+            guard a.runModal() == .alertSecondButtonReturn else { return .terminateCancel }
         }
-        NSApp.terminate(nil)
+        #endif
+        return .terminateNow
     }
     /// Com alguem conectado o icone fica cheio: da para ver sem abrir o menu.
     private func mostrar(_ e: Estado) {
@@ -1376,13 +1377,18 @@ final class App: NSObject, NSApplicationDelegate {
         servidor.despedir() // sem texto: quem mandou reiniciar ja sabe
     }
 
+    /// Clique no icone do Dock.
+    func applicationShouldHandleReopen(_ s: NSApplication, hasVisibleWindows: Bool) -> Bool { boasVindas.abrir(menu.permitido() ? .pronto : .permissoes); return false }
+
     func applicationWillTerminate(_ n: Notification) { avisarSaida() }
 
     func applicationDidFinishLaunching(_ n: Notification) {
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         menu.aoConfigurar = { [unowned self] in boasVindas.abrir(.permissoes) }
         menu.aoVerDados = { [unowned self] in boasVindas.abrir(.pronto) }
-        menu.aoSair = { [unowned self] in sair() }
+        menu.aoSair = { NSApp.terminate(nil) }
+        menu.aoMudarDock = { [unowned self] in Dock.aplicar(janela: boasVindas.aberta) }
+        Dock.aplicar(janela: false)
         item.menu = menu.menu
         mostrar(.iniciando)
         #if !TESTE
@@ -1451,7 +1457,9 @@ if CommandLine.arguments.contains("unidades") {
     ipFalso = nil; m.estado = .semRede; confere("menu sem rede", titulos().first == Idioma.menu("Sem rede") && !titulos().contains { $0.hasPrefix(Idioma.menu("Copiar endereço:")) })
     m.estado = .chaves; confere("menu esperando", titulos().first == Idioma.menu("Esperando o Mac liberar as chaves..."))
     confere("icones do menu", m.menu.items.allSatisfy { $0.action == nil || $0.image != nil } && NSImage(systemSymbolName: "rectangle.fill.on.rectangle.fill", accessibilityDescription: nil) != nil)
-    for t in ["Copiar endereço:", "Versão", "Falta liberar permissões", "Pronto para conectar"] { confere("traducao de \(t)", Idioma.textos[t] != nil) }
+    confere("dock", Dock.politica(janela: false, ocultar: true) == .accessory && Dock.politica(janela: true, ocultar: true) == .regular && Dock.politica(janela: false, ocultar: false) == .regular)
+    confere("idioma", Idioma.preferido(["pt-BR", "en"]) == "pt" && Idioma.preferido(["fr-FR", "es-419", "en"]) == "es" && Idioma.preferido(["en-US"]) == "en" && Idioma.preferido(["fr-FR"]) == "en" && Idioma.preferido([]) == "en")
+    for t in ["Ocultar o ícone do Dock ao fechar a janela", "Copiar endereço:", "Versão", "Falta liberar permissões", "Pronto para conectar"] { confere("traducao de \(t)", Idioma.textos[t] != nil) }
     print("unidades testadas, erros: \(ruins)")
     exit(ruins == 0 ? 0 : 1)
 }

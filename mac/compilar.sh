@@ -23,6 +23,8 @@ cat > "$APP/Contents/Info.plist" <<'EOF'
 <plist version="1.0"><dict>
 <key>CFBundleIdentifier</key><string>local.command-remote-desktop</string>
 <key>CFBundleName</key><string>Command Remote Desktop</string>
+<key>CFBundleDevelopmentRegion</key><string>en</string>
+<key>CFBundleLocalizations</key><array><string>en</string><string>pt-BR</string><string>es</string></array>
 <key>CFBundleExecutable</key><string>CommandRemote</string>
 <key>CFBundleIconFile</key><string>AppIcon</string>
 <key>CFBundlePackageType</key><string>APPL</string>

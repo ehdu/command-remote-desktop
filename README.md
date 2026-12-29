@@ -41,6 +41,7 @@ Command Remote Desktop has two parts: a small app on the **Mac** you want to rea
 - Reconnects by itself after a network drop
 - Remembers several Macs, each with its own name and options
 - English, Portuguese and Spanish, following the language of your Windows and of your Mac
+- On the Mac, it lives in the menu bar; the Dock icon can hide or stay
 - Light and dark themes in the Windows 11 style, following Windows or set by you
 - Starts with the Mac session, and the window closes by itself when the Mac restarts
 
