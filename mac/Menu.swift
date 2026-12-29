@@ -32,7 +32,7 @@ final class MenuDoMac: NSObject, NSMenuDelegate {
         menu.delegate = self
         por(situacao, nil); menu.addItem(.separator())
         por(endereco, "doc.on.doc"); por(codigo, "checkmark.shield"); menu.addItem(.separator())
-        por(NSMenuItem(title: Idioma.menu("Configurar este Mac..."), action: #selector(configurar), keyEquivalent: ""), "gearshape")
+        por(NSMenuItem(title: Idioma.menu("Configurar"), action: #selector(configurar), keyEquivalent: ""), "gearshape")
         por(dock, "dock.rectangle"); menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: Idioma.menu("Versão") + " " + VERSAO_DO_APP, action: nil, keyEquivalent: ""))
         por(NSMenuItem(title: Idioma.menu("Sair"), action: #selector(sair), keyEquivalent: ""), "power")

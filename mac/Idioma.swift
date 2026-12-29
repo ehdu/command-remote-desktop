@@ -39,7 +39,7 @@ enum Idioma {
         "Ocultar o ícone do Dock ao fechar a janela": ("Hide the Dock icon when the window is closed", "Ocultar el icono del Dock al cerrar la ventana"),
         "Versão": ("Version", "Versión"),
         "Iniciando...": ("Starting...", "Iniciando..."),
-        "Configurar este Mac...": ("Set up this Mac...", "Configurar este Mac..."),
+        "Configurar": ("Settings", "Configurar"),
         "Bem-vindo ao Command Remote Desktop": ("Welcome to Command Remote Desktop", "Bienvenido a Command Remote Desktop"),
         "Use este Mac de qualquer lugar, pelo Windows.\nFalta liberar duas permissões e pronto.": ("Use this Mac from anywhere, on Windows.\nJust two permissions to allow and you are done.", "Usa este Mac desde cualquier lugar, con Windows.\nSolo falta permitir dos cosas y listo."),
         "Começar": ("Get started", "Empezar"),
