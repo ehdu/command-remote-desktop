@@ -12,7 +12,8 @@ final class Situacao: ObservableObject {
     @Published var login = false
     @Published var cofre = false
     @Published var pediuTela = false
-    @Published var copiado = false
+    @Published var copiado: String?
+    func copiar(_ s: String) { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(s, forType: .string); copiado = s }
     @Published var ocultarDock = Dock.ocultar { didSet { Dock.ocultar = ocultarDock; Dock.aplicar() } }
     @Published var ip: String?      // no Tailscale
     @Published var endereco: String? // o que usar no Windows
@@ -153,7 +154,7 @@ struct TelaBoasVindas: View {
                     Text(s.endereco ?? t("Sem rede")).font(.system(size: 20, weight: .semibold)).monospacedDigit().textSelection(.enabled)
                     Spacer()
                     if let ip = s.endereco {
-                        Button(t(s.copiado ? "Copiado" : "Copiar")) { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(ip, forType: .string); s.copiado = true }.controlSize(.large)
+                        Button(t(s.copiado == ip ? "Copiado" : "Copiar")) { s.copiar(ip) }.controlSize(.large)
                     }
                 }
                 Divider()

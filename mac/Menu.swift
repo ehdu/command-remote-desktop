@@ -1,9 +1,9 @@
-// O menu da barra de menus: como o app esta, o que usar no Windows e a versao.
+// O menu da barra de menus: como o app esta, a chave que liga e desliga o acesso, os ajustes e a versao.
 import AppKit
 
 let VERSAO_DO_APP = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
 
-enum Estado { case iniciando, chaves, semRede, pronto, conectado }
+enum Estado { case iniciando, chaves, semRede, pronto, conectado, desligado }
 
 /// O icone no Dock: sempre com a janela aberta, para ela nao se perder; com ela fechada, so se a pessoa quiser.
 enum Dock {
@@ -16,58 +16,65 @@ enum Dock {
     static func aplicar() { NSApp.setActivationPolicy(politica(janela: !abertas.isEmpty, ocultar: ocultar)) }
 }
 
-final class MenuDoMac: NSObject, NSMenuDelegate {
-    let menu = NSMenu()
-    var aoConfigurar: () -> Void = {}, aoVerDados: () -> Void = {}, aoSair: () -> Void = {}
-    var estado = Estado.iniciando { didSet { atualizar() } }
-    /// Trocaveis nos testes.
-    var lerEndereco: () -> String? = { ipTailscale() ?? ipLocal() }
-    var permitido: () -> Bool = { CGPreflightScreenCaptureAccess() && AXIsProcessTrusted() }
+/// O alto do menu: nome, situacao e a chave do acesso remoto.
+final class Cabecalho: NSView {
+    let situacao = NSTextField(labelWithString: ""), chave = NSSwitch()
+    init() {
+        super.init(frame: NSRect(x: 0, y: 0, width: 290, height: 46))
+        autoresizingMask = .width
+        let nome = NSTextField(labelWithString: "Command Remote Desktop")
+        nome.font = .systemFont(ofSize: 13, weight: .semibold)
+        situacao.font = .systemFont(ofSize: 11); situacao.lineBreakMode = .byTruncatingTail
+        chave.setAccessibilityLabel(Idioma.menu("Permitir conexões"))
+        let textos = NSStackView(views: [nome, situacao])
+        textos.orientation = .vertical; textos.alignment = .leading; textos.spacing = 1
+        for v in [textos, chave] { v.translatesAutoresizingMaskIntoConstraints = false; addSubview(v) }
+        NSLayoutConstraint.activate([
+            textos.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 16), textos.centerYAnchor.constraint(equalTo: centerYAnchor),
+            chave.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -16), chave.centerYAnchor.constraint(equalTo: centerYAnchor),
+            textos.trailingAnchor.constraint(lessThanOrEqualTo: chave.leadingAnchor, constant: -12)])
+    }
+    required init?(coder: NSCoder) { nil }
+}
 
-    private var ip: String?, faltaPermissao = false
-    private let situacao = NSMenuItem(title: "", action: #selector(verSituacao), keyEquivalent: "")
-    private let endereco = NSMenuItem(title: "", action: #selector(copiarEndereco), keyEquivalent: "")
-    private let codigo = NSMenuItem(title: "", action: #selector(verDados), keyEquivalent: "")
+final class MenuDoMac: NSObject, NSMenuDelegate {
+    let menu = NSMenu(), alto = Cabecalho()
+    var aoConfigurar: () -> Void = {}, aoSair: () -> Void = {}, aoLigar: (Bool) -> Void = { _ in }
+    var estado = Estado.iniciando { didSet { atualizar() } }
+    var ligado = true { didSet { atualizar() } }
+    /// Trocavel nos testes.
+    var permitido: () -> Bool = { CGPreflightScreenCaptureAccess() && AXIsProcessTrusted() }
 
     override init() {
         super.init()
         menu.delegate = self
-        por(situacao, nil); menu.addItem(.separator())
-        por(endereco, "doc.on.doc"); por(codigo, "checkmark.shield"); menu.addItem(.separator())
-        por(NSMenuItem(title: Idioma.menu("Configurar"), action: #selector(configurar), keyEquivalent: ""), "gearshape"); menu.addItem(.separator())
-        menu.addItem(NSMenuItem(title: Idioma.menu("Versão") + " " + VERSAO_DO_APP, action: nil, keyEquivalent: ""))
-        por(NSMenuItem(title: Idioma.menu("Sair"), action: #selector(sair), keyEquivalent: ""), "power")
+        let i = NSMenuItem(); i.view = alto; menu.addItem(i)
+        alto.chave.target = self; alto.chave.action = #selector(mudarChave)
+        menu.addItem(.separator())
+        menu.addItem(withTitle: Idioma.menu("Configurar"), action: #selector(configurar), keyEquivalent: "").target = self
+        menu.addItem(.separator())
+        menu.addItem(withTitle: Idioma.menu("Versão") + " " + VERSAO_DO_APP, action: nil, keyEquivalent: "")
+        menu.addItem(withTitle: Idioma.menu("Sair"), action: #selector(sair), keyEquivalent: "").target = self
         atualizar()
     }
-    private func por(_ i: NSMenuItem, _ simbolo: String?) {
-        i.target = self
-        if let simbolo { i.image = NSImage(systemSymbolName: simbolo, accessibilityDescription: nil) }
-        menu.addItem(i)
-    }
 
-    func menuNeedsUpdate(_ m: NSMenu) { atualizar() } // rede e permissoes podem ter mudado desde a ultima vez
+    func menuNeedsUpdate(_ m: NSMenu) { atualizar() } // as permissoes podem ter mudado desde a ultima vez
 
     func atualizar() {
-        ip = lerEndereco(); faltaPermissao = !permitido()
-        let (texto, cor): (String, NSColor) = switch estado {
-        case .iniciando: ("Iniciando...", .systemGray)
-        case .chaves: ("Esperando o Mac liberar as chaves...", .systemOrange)
-        case .conectado: ("Conectado", .systemBlue)
-        case .semRede: ("Sem rede", .systemOrange)
-        case .pronto: faltaPermissao ? ("Falta liberar permissões", .systemOrange) : ("Pronto para conectar", .systemGreen)
+        let (texto, atencao): (String, Bool) = switch estado {
+        case .iniciando: ("Iniciando...", false)
+        case .chaves: ("Esperando o Mac liberar as chaves...", true)
+        case .conectado: ("Conectado", false)
+        case .semRede: ("Sem rede", true)
+        case .desligado: ("Acesso remoto desligado", false)
+        case .pronto: permitido() ? ("Pronto para conectar", false) : ("Falta liberar permissões", true)
         }
-        situacao.title = Idioma.menu(texto)
-        situacao.image = NSImage(systemSymbolName: "circle.fill", accessibilityDescription: nil)?.withSymbolConfiguration(.init(paletteColors: [cor]))
-        endereco.title = Idioma.menu("Copiar endereço:") + " " + (ip ?? ""); endereco.isHidden = ip == nil
-        codigo.title = Idioma.menu("Código deste Mac:") + " " + (Identidade.codigo ?? ""); codigo.isHidden = Identidade.codigo == nil
+        alto.situacao.stringValue = Idioma.menu(texto)
+        alto.situacao.textColor = atencao ? .systemOrange : .secondaryLabelColor
+        alto.chave.state = ligado ? .on : .off
     }
 
-    @objc private func verSituacao() { faltaPermissao ? aoConfigurar() : aoVerDados() }
-    @objc private func copiarEndereco() {
-        guard let ip else { return }
-        NSPasteboard.general.clearContents(); NSPasteboard.general.setString(ip, forType: .string)
-    }
-    @objc private func verDados() { aoVerDados() }
+    @objc private func mudarChave() { aoLigar(alto.chave.state == .on) }
     @objc private func configurar() { aoConfigurar() }
     @objc private func sair() { aoSair() }
 }

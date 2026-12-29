@@ -63,6 +63,33 @@ s = entrar(bloquear="0"); ler(s); time.sleep(0.5)
 r = a.matar(signal.SIGTERM); confere("quem nao pediu nao e bloqueado", "BLOQUEARIA" not in r)
 
 a = App()
+s = entrar(bloquear="1"); ler(s); a.esperar("conectado:", 3)
+a.p.send_signal(signal.SIGINFO)
+motivo = ""
+try:
+    while True:
+        t, d = ler(s)
+        if t == 129 and d[:1] == b"\x00": motivo = d[1:].decode(); break
+except (EOFError, OSError): pass
+confere("desligar avisa quem esta conectado", "desligado" in motivo)
+confere("e bloqueia na hora", a.esperar("BLOQUEARIA", 3))
+time.sleep(0.3)
+try: entrar(); fechada = False
+except OSError: fechada = True
+confere("desligado, a porta fica fechada", fechada)
+time.sleep(5.5) # a conferencia de 5 em 5 segundos nao pode reabrir
+try: entrar(); fechada = False
+except OSError: fechada = True
+confere("e continua fechada", fechada)
+a.p.send_signal(signal.SIGINFO)
+fim = time.time() + 5; t = 0
+while time.time() < fim and t != 129:
+    try: t, d = ler(entrar())
+    except OSError: time.sleep(0.2)
+confere("ligar de novo volta a atender", t == 129 and d[:1] == b"\x01")
+a.matar(signal.SIGTERM)
+
+a = App()
 s = entrar(protocolo="0"); t, d = ler(s); confere("versao antiga demais e recusada com motivo", t == 129 and d[:1] == b"\x00" and "Atualize" in d.decode())
 a.matar(signal.SIGTERM)
 print("sessao testada, erros:", ruins)

@@ -740,6 +740,7 @@ final class Servidor {
     private var energia: IOPMAssertionID = 0
     private var atividade: NSObjectProtocol?
     private var travando = false // o app caiu no meio de uma sessao: bloqueia o Mac antes de atender alguem
+    private var permitindo = true // a chave do menu
     var aoMudar: (Estado) -> Void = { _ in }
 
     private func aCada(_ s: Double, _ f: @escaping () -> Void) {
@@ -839,6 +840,7 @@ final class Servidor {
         if travando { return }
         if identidade == nil { aoMudar(.chaves); identidade = Identidade.abrir() } // o macOS pode perguntar na tela e parar aqui ate alguem responder
         guard let identidade else { return }
+        guard permitindo else { aoMudar(.desligado); return }
         let ip = ipTailscale() ?? ipLocal()
         if escuta != nil {
             if ip != ipAtual { ipAtual = ip; if cliente == nil { mostrarPronto() } }
@@ -876,7 +878,20 @@ final class Servidor {
         escuta = l
         l.start(queue: fila)
     }
-    private func mostrarPronto() { aoMudar(ipAtual == nil ? .semRede : .pronto) }
+    private func mostrarPronto() { aoMudar(!permitindo ? .desligado : ipAtual == nil ? .semRede : .pronto) }
+
+    /// Desligado, a porta fecha e quem estava conectado sai sabendo por que. O Mac bloqueia na hora, se a sessao pediu.
+    func permitir(_ sim: Bool) {
+        fila.async { [self] in
+            guard sim != permitindo else { return }
+            permitindo = sim
+            log("acesso remoto \(sim ? "ligado" : "desligado")")
+            if sim { abrirPorta(); return }
+            escuta?.cancel(); escuta = nil
+            if let c = cliente { saiuDeProposito = true; encerrar(c); recusar(c, Idioma.aviso("O acesso remoto foi desligado neste Mac.")) }
+            mostrarPronto()
+        }
+    }
 
     private func receber(_ c: NWConnection) {
         guard deRedePropria(c.endpoint) else { log("recusado, veio da internet"); c.cancel(); return }
@@ -1023,6 +1038,7 @@ final class Servidor {
 
     private func aceitar(_ c: NWConnection, _ maxMbps: Int, _ tela: String, bloquear: Bool) {
         guard c.state == .ready else { return }
+        guard permitindo else { recusar(c, Idioma.aviso("O acesso remoto foi desligado neste Mac.")); return }
         #if !TESTE
         guard CGPreflightScreenCaptureAccess() else { recusar(c, Idioma.aviso("Libere a Gravação de Tela para o Command Remote Desktop, nos Ajustes do Mac.")); return }
         #endif
@@ -1357,10 +1373,40 @@ final class App: NSObject, NSApplicationDelegate {
         #endif
         return .terminateNow
     }
-    /// Com alguem conectado o icone fica cheio: da para ver sem abrir o menu.
+    private static let chaveDesligado = "acessoDesligado"
+    /// A chave do menu. Fica como a pessoa deixou, mesmo se o app ou o Mac reiniciar.
+    private func ligar(_ sim: Bool) {
+        if !sim && menu.estado == .conectado {
+            menu.menu.cancelTracking()
+            let a = NSAlert()
+            a.messageText = Idioma.menu("Desligar o acesso remoto?")
+            a.informativeText = Idioma.menu("Há alguém conectado. A sessão será encerrada, e só dá para ligar de novo neste Mac.")
+            a.addButton(withTitle: Idioma.menu("Cancelar"))
+            a.addButton(withTitle: Idioma.menu("Desligar")).hasDestructiveAction = true
+            DispatchQueue.main.async { [self] in // depois de o menu fechar
+                NSApp.activate(ignoringOtherApps: true)
+                if a.runModal() == .alertSecondButtonReturn { aplicar(false) } else { menu.atualizar() }
+            }
+            return
+        }
+        aplicar(sim)
+    }
+    private func aplicar(_ sim: Bool) {
+        UserDefaults.standard.set(!sim, forKey: Self.chaveDesligado)
+        menu.ligado = sim
+        servidor.permitir(sim)
+    }
+    static func simbolo(_ e: Estado) -> String {
+        switch e {
+        case .conectado: "rectangle.fill.on.rectangle.fill"
+        case .desligado: "rectangle.on.rectangle.slash"
+        default: "rectangle.on.rectangle"
+        }
+    }
+    /// Com alguem conectado o icone fica cheio, e desligado fica riscado: da para ver sem abrir o menu.
     private func mostrar(_ e: Estado) {
         menu.estado = e
-        item.button?.image = NSImage(systemSymbolName: e == .conectado ? "rectangle.fill.on.rectangle.fill" : "rectangle.on.rectangle", accessibilityDescription: "Command Remote Desktop")
+        item.button?.image = NSImage(systemSymbolName: Self.simbolo(e), accessibilityDescription: "Command Remote Desktop")
     }
 
     private func aoSinal(_ s: Int32, _ f: @escaping () -> Void) {
@@ -1378,14 +1424,15 @@ final class App: NSObject, NSApplicationDelegate {
     }
 
     /// Clique no icone do Dock.
-    func applicationShouldHandleReopen(_ s: NSApplication, hasVisibleWindows: Bool) -> Bool { ajustes.abrir(menu.permitido() ? .conexao : .ajustes); return false }
+    func applicationShouldHandleReopen(_ s: NSApplication, hasVisibleWindows: Bool) -> Bool { configurar(); return false }
+    private func configurar() { ajustes.abrir(menu.permitido() ? .conexao : .ajustes) }
 
     func applicationWillTerminate(_ n: Notification) { avisarSaida() }
 
     func applicationDidFinishLaunching(_ n: Notification) {
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        menu.aoConfigurar = { [unowned self] in ajustes.abrir(.ajustes) }
-        menu.aoVerDados = { [unowned self] in ajustes.abrir(.conexao) }
+        menu.aoConfigurar = { [unowned self] in configurar() }
+        menu.aoLigar = { [unowned self] sim in ligar(sim) }
         menu.aoSair = { NSApp.terminate(nil) }
         Dock.aplicar()
         item.menu = menu.menu
@@ -1395,11 +1442,15 @@ final class App: NSObject, NSApplicationDelegate {
         #endif
         log("tela=\(CGPreflightScreenCaptureAccess()) acessibilidade=\(AXIsProcessTrusted())")
         servidor.aoMudar = { e in DispatchQueue.main.async { self.mostrar(e) } }
+        #if !TESTE
+        if UserDefaults.standard.bool(forKey: Self.chaveDesligado) { menu.ligado = false; servidor.permitir(false) }
+        #endif
         servidor.iniciar()
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.willPowerOffNotification, object: nil, queue: .main) { [unowned self] _ in log("o Mac vai desligar ou reiniciar"); desligando = true }
         aoSinal(SIGTERM) { [unowned self] in avisarSaida(); exit(1) }
         #if TESTE
         aoSinal(SIGUSR1) { [unowned self] in desligando = true }
+        var aberto = true; aoSinal(SIGINFO) { [unowned self] in aberto.toggle(); servidor.permitir(aberto) }
         aoSinal(SIGUSR2) { NSApp.terminate(nil) }
         #endif
     }
@@ -1432,6 +1483,14 @@ if let i = CommandLine.arguments.firstIndex(of: "trava") {
 if let i = CommandLine.arguments.firstIndex(of: "telas") {
     let pasta = CommandLine.arguments[i + 1], s = Situacao(.sozinho)
     let (j, c) = JanelaAjustes.montar(s)
+    for (nome, e) in [("ligado", Estado.pronto), ("desligado", .desligado)] {
+        let m = MenuDoMac(); m.permitido = { true }; m.ligado = e != .desligado; m.estado = e
+        let w = NSWindow(contentRect: m.alto.frame, styleMask: [.borderless], backing: .buffered, defer: false), v = m.alto
+        w.appearance = NSAppearance(named: .darkAqua); w.backgroundColor = .darkGray; w.contentView = v
+        RunLoop.main.run(until: Date() + 0.5); v.layoutSubtreeIfNeeded()
+        let r = v.bitmapImageRepForCachingDisplay(in: v.bounds)!; v.cacheDisplay(in: v.bounds, to: r)
+        try! r.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: "\(pasta)/menu-\(nome).png"))
+    }
     for escuro in [true, false] {
         j.appearance = NSAppearance(named: escuro ? .darkAqua : .aqua)
         for a in JanelaAjustes.Aba.allCases {
@@ -1462,20 +1521,21 @@ if CommandLine.arguments.contains("unidades") {
     func ip(_ a: UInt32, _ b: UInt32, _ c: UInt32, _ d: UInt32) -> Bool { deRedePropria(a << 24 | b << 16 | c << 8 | d) }
     confere("redes proprias", ip(10, 0, 0, 1) && ip(172, 16, 0, 1) && ip(172, 31, 9, 9) && ip(192, 168, 1, 1) && ip(100, 64, 0, 1) && ip(100, 127, 0, 1) && ip(127, 0, 0, 1))
     confere("internet", !ip(8, 8, 8, 8) && !ip(172, 32, 0, 1) && !ip(100, 128, 0, 1) && !ip(192, 169, 0, 1))
-    let m = MenuDoMac(); var ipFalso: String? = "100.64.0.1", liberado = true
-    m.lerEndereco = { ipFalso }; m.permitido = { liberado }
-    func titulos() -> [String] { m.menuNeedsUpdate(m.menu); return m.menu.items.filter { !$0.isHidden && !$0.isSeparatorItem }.map(\.title) }
-    m.estado = .pronto
-    confere("menu pronto", titulos().first == Idioma.menu("Pronto para conectar") && titulos().contains(Idioma.menu("Copiar endereço:") + " 100.64.0.1"))
-    confere("menu com versao", titulos().contains { $0.hasPrefix(Idioma.menu("Versão")) })
-    liberado = false; confere("menu sem permissao", titulos().first == Idioma.menu("Falta liberar permissões"))
-    m.estado = .conectado; confere("menu conectado", titulos().first == Idioma.menu("Conectado"))
-    ipFalso = nil; m.estado = .semRede; confere("menu sem rede", titulos().first == Idioma.menu("Sem rede") && !titulos().contains { $0.hasPrefix(Idioma.menu("Copiar endereço:")) })
-    m.estado = .chaves; confere("menu esperando", titulos().first == Idioma.menu("Esperando o Mac liberar as chaves..."))
-    confere("icones do menu", m.menu.items.allSatisfy { $0.action == nil || $0.image != nil } && NSImage(systemSymbolName: "rectangle.fill.on.rectangle.fill", accessibilityDescription: nil) != nil)
+    let m = MenuDoMac(); var liberado = true
+    m.permitido = { liberado }
+    func situacao(_ e: Estado) -> String { m.estado = e; m.menuNeedsUpdate(m.menu); return m.alto.situacao.stringValue }
+    confere("menu pronto", situacao(.pronto) == Idioma.menu("Pronto para conectar") && m.alto.chave.state == .on)
+    liberado = false; confere("menu sem permissao", situacao(.pronto) == Idioma.menu("Falta liberar permissões"))
+    confere("menu conectado", situacao(.conectado) == Idioma.menu("Conectado"))
+    confere("menu sem rede", situacao(.semRede) == Idioma.menu("Sem rede"))
+    confere("menu esperando", situacao(.chaves) == Idioma.menu("Esperando o Mac liberar as chaves..."))
+    m.ligado = false; confere("menu desligado", situacao(.desligado) == Idioma.menu("Acesso remoto desligado") && m.alto.chave.state == .off)
+    var pediu: Bool?; m.aoLigar = { pediu = $0 }; m.alto.chave.performClick(nil); confere("chave do menu", pediu == true)
+    confere("menu com versao", m.menu.items.contains { $0.title.hasPrefix(Idioma.menu("Versão")) })
+    confere("icones da barra", [Estado.pronto, .conectado, .desligado].allSatisfy { NSImage(systemSymbolName: App.simbolo($0), accessibilityDescription: nil) != nil })
     confere("dock", Dock.politica(janela: false, ocultar: true) == .accessory && Dock.politica(janela: true, ocultar: true) == .regular && Dock.politica(janela: false, ocultar: false) == .regular)
     confere("idioma", Idioma.preferido(["pt-BR", "en"]) == "pt" && Idioma.preferido(["fr-FR", "es-419", "en"]) == "es" && Idioma.preferido(["en-US"]) == "en" && Idioma.preferido(["fr-FR"]) == "en" && Idioma.preferido([]) == "en")
-    for t in ["Conexão", "Ajustes", "Sobre", "Permissões", "Janela", "Ocultar o ícone do Dock", "O ícone some quando a janela fecha. O app continua na barra de menus.", "Já ligou a chave da tela? O macOS só confirma depois de reabrir o app.", "Sem ninguém por perto", "Idioma", "Segue o idioma do Mac.", "Trocar", "Mostrar o registro no Finder", "O que o app anotou, para descobrir problemas.", "Copiar endereço:", "Versão", "Falta liberar permissões", "Pronto para conectar"] { confere("traducao de \(t)", Idioma.textos[t] != nil) }
+    for t in ["Conexão", "Ajustes", "Sobre", "Permissões", "Janela", "Ocultar o ícone do Dock", "O ícone some quando a janela fecha. O app continua na barra de menus.", "Já ligou a chave da tela? O macOS só confirma depois de reabrir o app.", "Sem ninguém por perto", "Idioma", "Segue o idioma do Mac.", "Trocar", "Mostrar o registro no Finder", "O que o app anotou, para descobrir problemas.", "Permitir conexões", "Acesso remoto desligado", "O acesso remoto foi desligado neste Mac.", "Desligar o acesso remoto?", "Há alguém conectado. A sessão será encerrada, e só dá para ligar de novo neste Mac.", "Desligar", "Versão", "Falta liberar permissões", "Pronto para conectar"] { confere("traducao de \(t)", Idioma.textos[t] != nil) }
     print("unidades testadas, erros: \(ruins)")
     exit(ruins == 0 ? 0 : 1)
 }

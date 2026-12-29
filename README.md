@@ -12,7 +12,7 @@
 
 Command Remote Desktop has two parts: a small app on the **Mac** you want to reach, and a single `.exe` on the **Windows** PC in front of you. They talk directly and encrypted, on your home network or over a VPN of yours such as [Tailscale](https://tailscale.com). The app needs no account; Tailscale, if you use it, has its own.
 
-> **Status: early (0.0.12).** Tested on few machines.
+> **Status: early (0.0.13).** Tested on few machines.
 
 ## Features
 
@@ -122,7 +122,7 @@ Open `Command Remote Desktop Connection.exe`, inside `pronto`. It is one file, s
 
 ### 3. Connect
 
-1. On the Mac, click the app's icon in the menu bar. It shows the address and **this Mac's code**.
+1. On the Mac, click the app's icon in the menu bar, then **Settings**. The **Connection** tab shows the address and **this Mac's code**. The switch at the top of the menu turns remote access on and off.
 2. On Windows, type that address and your **Mac user name and password**.
 3. Click **Connect**. The first time, compare the code on screen with the Mac's and continue only if they match.
 

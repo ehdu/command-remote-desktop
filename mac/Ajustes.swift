@@ -49,11 +49,17 @@ struct AbaConexao: View {
                 HStack(alignment: .firstTextBaseline) {
                     Text(s.endereco ?? t("Sem rede")).font(.system(size: 15, weight: .semibold)).monospacedDigit().textSelection(.enabled)
                     Spacer()
-                    if let ip = s.endereco { Button(t(s.copiado ? "Copiado" : "Copiar")) { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(ip, forType: .string); s.copiado = true } }
+                    if let ip = s.endereco { Button(t(s.copiado == ip ? "Copiado" : "Copiar")) { s.copiar(ip) } }
                 }
             }
             Campo(nome: "Usuário") { VStack(alignment: .leading, spacing: 3) { Text(NSUserName()).fontWeight(.semibold).textSelection(.enabled); Explicacao("e a senha deste Mac") } }
-            Campo(nome: "Código") { VStack(alignment: .leading, spacing: 3) { Text(s.codigo ?? "...").font(.system(size: 13, weight: .semibold, design: .monospaced)).textSelection(.enabled); Explicacao("compare na primeira conexão") } }
+            Campo(nome: "Código") {
+                HStack(alignment: .firstTextBaseline) {
+                    VStack(alignment: .leading, spacing: 3) { Text(s.codigo ?? "...").font(.system(size: 13, weight: .semibold, design: .monospaced)).textSelection(.enabled); Explicacao("compare na primeira conexão") }
+                    Spacer()
+                    if let c = s.codigo { Button(t(s.copiado == c ? "Copiado" : "Copiar")) { s.copiar(c) } }
+                }
+            }
         }.pagina()
     }
 }
