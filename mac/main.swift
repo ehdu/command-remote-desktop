@@ -1435,6 +1435,7 @@ final class App: NSObject, NSApplicationDelegate {
         menu.aoLigar = { [unowned self] sim in ligar(sim) }
         menu.aoSair = { NSApp.terminate(nil) }
         Dock.aplicar()
+        NSApp.mainMenu = atalhosDaJanela()
         item.menu = menu.menu
         mostrar(.iniciando)
         #if !TESTE
@@ -1532,9 +1533,11 @@ if CommandLine.arguments.contains("unidades") {
     m.ligado = false; confere("menu desligado", situacao(.desligado) == Idioma.menu("Acesso remoto desligado") && !m.alto.chave.ligada)
     var pediu: Bool?; m.aoLigar = { pediu = $0 }; m.alto.chave.performClick(nil); confere("chave do menu", pediu == true)
     confere("icones da barra", [Estado.pronto, .conectado, .desligado].allSatisfy { NSImage(systemSymbolName: App.simbolo($0), accessibilityDescription: nil) != nil })
+    confere("atalhos do menu", m.menu.items.filter { !$0.keyEquivalent.isEmpty }.map { $0.keyEquivalent } == [",", "q"] && m.menu.items.allSatisfy { $0.keyEquivalent.isEmpty || $0.keyEquivalentModifierMask == .command })
+    confere("atalhos da janela", atalhosDaJanela().items[0].submenu!.items.map(\.keyEquivalent) == ["c", "w"])
     confere("dock", Dock.politica(boasVindas: false, ocultar: true) == .accessory && Dock.politica(boasVindas: true, ocultar: true) == .regular && Dock.politica(boasVindas: false, ocultar: false) == .regular)
     confere("idioma", Idioma.preferido(["pt-BR", "en"]) == "pt" && Idioma.preferido(["fr-FR", "es-419", "en"]) == "es" && Idioma.preferido(["en-US"]) == "en" && Idioma.preferido(["fr-FR"]) == "en" && Idioma.preferido([]) == "en")
-    for t in ["Conexão", "Ajustes", "Sobre", "Permissões", "Janela", "Ocultar o ícone do Dock", "O app fica só na barra de menus.", "Já ligou a chave da tela? O macOS só confirma depois de reabrir o app.", "Sem ninguém por perto", "Idioma", "Segue o idioma do Mac.", "Trocar", "Mostrar o registro no Finder", "O que o app anotou, para descobrir problemas.", "Permitir conexões", "Acesso remoto desligado", "O acesso remoto foi desligado neste Mac.", "Desligar o acesso remoto?", "Há alguém conectado. A sessão será encerrada, e só dá para ligar de novo neste Mac.", "Desligar", "Versão", "Falta liberar permissões", "Pronto para conectar"] { confere("traducao de \(t)", Idioma.textos[t] != nil) }
+    for t in ["Conexão", "Ajustes", "Sobre", "Permissões", "Janela", "Ocultar o ícone do Dock", "O app fica só na barra de menus.", "Já ligou a chave da tela? O macOS só confirma depois de reabrir o app.", "Sem ninguém por perto", "Idioma", "Segue o idioma do Mac.", "Trocar", "Mostrar o registro no Finder", "O que o app anotou, para descobrir problemas.", "Permitir conexões", "Acesso remoto desligado", "O acesso remoto foi desligado neste Mac.", "Desligar o acesso remoto?", "Há alguém conectado. A sessão será encerrada, e só dá para ligar de novo neste Mac.", "Desligar", "Fechar", "Versão", "Falta liberar permissões", "Pronto para conectar"] { confere("traducao de \(t)", Idioma.textos[t] != nil) }
     print("unidades testadas, erros: \(ruins)")
     exit(ruins == 0 ? 0 : 1)
 }

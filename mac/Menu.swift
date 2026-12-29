@@ -64,6 +64,15 @@ final class Cabecalho: NSView {
     required init?(coder: NSCoder) { nil }
 }
 
+/// Os atalhos da janela de ajustes. Sem Command+Q de proposito: ali seria facil cortar o acesso remoto sem querer.
+func atalhosDaJanela() -> NSMenu {
+    let m = NSMenu(), i = NSMenuItem(), s = NSMenu()
+    s.addItem(withTitle: Idioma.menu("Copiar"), action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+    s.addItem(withTitle: Idioma.menu("Fechar"), action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+    i.submenu = s; m.addItem(i)
+    return m
+}
+
 final class MenuDoMac: NSObject, NSMenuDelegate {
     let menu = NSMenu(), alto = Cabecalho()
     var aoConfigurar: () -> Void = {}, aoSair: () -> Void = {}, aoLigar: (Bool) -> Void = { _ in }
@@ -78,8 +87,8 @@ final class MenuDoMac: NSObject, NSMenuDelegate {
         let i = NSMenuItem(); i.view = alto; menu.addItem(i)
         alto.chave.target = self; alto.chave.action = #selector(mudarChave)
         menu.addItem(.separator())
-        menu.addItem(withTitle: Idioma.menu("Configurar"), action: #selector(configurar), keyEquivalent: "").target = self
-        menu.addItem(withTitle: Idioma.menu("Sair"), action: #selector(sair), keyEquivalent: "").target = self
+        menu.addItem(withTitle: Idioma.menu("Configurar"), action: #selector(configurar), keyEquivalent: ",").target = self
+        menu.addItem(withTitle: Idioma.menu("Sair"), action: #selector(sair), keyEquivalent: "q").target = self
         atualizar()
     }
 

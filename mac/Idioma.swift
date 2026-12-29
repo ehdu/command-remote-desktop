@@ -38,6 +38,7 @@ enum Idioma {
         "O acesso remoto foi desligado neste Mac.": ("Remote access was turned off on this Mac.", "El acceso remoto se desactivó en este Mac."),
         "Desligar o acesso remoto?": ("Turn off remote access?", "¿Desactivar el acceso remoto?"),
         "Há alguém conectado. A sessão será encerrada, e só dá para ligar de novo neste Mac.": ("Someone is connected. The session will end, and access can only be turned on again at this Mac.", "Hay alguien conectado. La sesión terminará y solo se puede volver a activar en este Mac."),
+        "Fechar": ("Close", "Cerrar"),
         "Desligar": ("Turn Off", "Desactivar"),
         "Falta liberar permissões": ("Permissions still needed", "Faltan permisos"),
         "Conexão": ("Connection", "Conexión"),
