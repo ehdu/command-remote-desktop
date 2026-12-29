@@ -987,12 +987,10 @@ final class Servidor {
                 guard ok else { log("login recusado de \(c.endpoint)"); self.recusar(c, Idioma.aviso("Usuário ou senha incorretos.")); return }
                 self.falhas[origem] = nil; self.jaEntraram.insert(origem)
                 self.video.comSom = j["som"] != "0"
-                self.aceitar(c, Int(j["maxMbps"] ?? "") ?? 80, j["tela"] ?? "")
+                self.aceitar(c, Int(j["maxMbps"] ?? "") ?? 80, j["tela"] ?? "", bloquear: j["bloquear"] == "1")
                 if c === self.cliente {
                     self.querCopiar = j["copiar"] != "0"
-                    self.querBloquear = j["bloquear"] == "1"
                     self.querApagar = j["apagar"] == "1"
-                    if self.querBloquear { Pendencia.marcar() } else { Pendencia.limpar() }
                     if self.apagado && !self.querApagar { self.devolverMonitor() }
                     self.manterApagado()
                 }
@@ -1023,13 +1021,16 @@ final class Servidor {
         c.send(content: pacote(Msg.resposta, Data([0]) + Data(motivo.utf8)), completion: .contentProcessed { _ in c.cancel() })
     }
 
-    private func aceitar(_ c: NWConnection, _ maxMbps: Int, _ tela: String) {
+    private func aceitar(_ c: NWConnection, _ maxMbps: Int, _ tela: String, bloquear: Bool) {
         guard c.state == .ready else { return }
         #if !TESTE
         guard CGPreflightScreenCaptureAccess() else { recusar(c, Idioma.aviso("Libere a Gravação de Tela para o Command Remote Desktop, nos Ajustes do Mac.")); return }
         #endif
         if let antigo = cliente { encerrar(antigo); recusar(antigo, Idioma.aviso("Outro computador se conectou a este Mac.")) }
         cliente = c
+        // Antes de tudo: se o app cair ja no comeco, quem abrir depois sabe que tem de bloquear.
+        querBloquear = bloquear
+        if bloquear { Pendencia.marcar() } else { Pendencia.limpar() }
         video.escondendo = false; video.segurando = false; video.telaCerta = nil
         saiuDeProposito = false
         colarPreso = nil
