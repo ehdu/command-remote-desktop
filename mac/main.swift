@@ -1341,7 +1341,7 @@ final class App: NSObject, NSApplicationDelegate {
     private var item: NSStatusItem!
     private let menu = MenuDoMac()
     private var desligando = false, sinais: [DispatchSourceSignal] = []
-    private let boasVindas = JanelaBoasVindas()
+    private let boasVindas = JanelaBoasVindas(), ajustes = JanelaAjustes()
     /// Quem esta longe perderia o acesso: o app so volta quando alguem o abre no Mac ou o Mac reinicia.
     func applicationShouldTerminate(_ s: NSApplication) -> NSApplication.TerminateReply {
         #if !TESTE
@@ -1378,17 +1378,16 @@ final class App: NSObject, NSApplicationDelegate {
     }
 
     /// Clique no icone do Dock.
-    func applicationShouldHandleReopen(_ s: NSApplication, hasVisibleWindows: Bool) -> Bool { boasVindas.abrir(menu.permitido() ? .pronto : .permissoes); return false }
+    func applicationShouldHandleReopen(_ s: NSApplication, hasVisibleWindows: Bool) -> Bool { ajustes.abrir(menu.permitido() ? .conexao : .ajustes); return false }
 
     func applicationWillTerminate(_ n: Notification) { avisarSaida() }
 
     func applicationDidFinishLaunching(_ n: Notification) {
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        menu.aoConfigurar = { [unowned self] in boasVindas.abrir(.permissoes) }
-        menu.aoVerDados = { [unowned self] in boasVindas.abrir(.pronto) }
+        menu.aoConfigurar = { [unowned self] in ajustes.abrir(.ajustes) }
+        menu.aoVerDados = { [unowned self] in ajustes.abrir(.conexao) }
         menu.aoSair = { NSApp.terminate(nil) }
-        menu.aoMudarDock = { [unowned self] in Dock.aplicar(janela: boasVindas.aberta) }
-        Dock.aplicar(janela: false)
+        Dock.aplicar()
         item.menu = menu.menu
         mostrar(.iniciando)
         #if !TESTE
@@ -1429,6 +1428,23 @@ if let i = CommandLine.arguments.firstIndex(of: "trava") {
     print("arquivo preso:", presa, "fila principal livre:", livre, "tempo", rapido)
     exit(bytes > 0 && presa && livre && rapido ? 0 : 1)
 }
+// CommandRemote telas <pasta>: desenha a janela de ajustes em arquivos, sem mostrar nada na tela
+if let i = CommandLine.arguments.firstIndex(of: "telas") {
+    let pasta = CommandLine.arguments[i + 1], s = Situacao(.sozinho)
+    let (j, c) = JanelaAjustes.montar(s)
+    for escuro in [true, false] {
+        j.appearance = NSAppearance(named: escuro ? .darkAqua : .aqua)
+        for a in JanelaAjustes.Aba.allCases {
+            c.selectedTabViewItemIndex = a.rawValue
+            RunLoop.main.run(until: Date() + 1.2)
+            let v = j.contentView!.superview!; v.layoutSubtreeIfNeeded()
+            let r = v.bitmapImageRepForCachingDisplay(in: v.bounds)!; v.cacheDisplay(in: v.bounds, to: r)
+            try! r.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: "\(pasta)/\(Idioma.sistema)-\(a)-\(escuro ? "escuro" : "claro").png"))
+            print(a, escuro, v.bounds.size)
+        }
+    }
+    exit(0)
+}
 // CommandRemote unidades: o que nao precisa de tela nem de rede
 if CommandLine.arguments.contains("unidades") {
     var ruins = 0
@@ -1459,7 +1475,7 @@ if CommandLine.arguments.contains("unidades") {
     confere("icones do menu", m.menu.items.allSatisfy { $0.action == nil || $0.image != nil } && NSImage(systemSymbolName: "rectangle.fill.on.rectangle.fill", accessibilityDescription: nil) != nil)
     confere("dock", Dock.politica(janela: false, ocultar: true) == .accessory && Dock.politica(janela: true, ocultar: true) == .regular && Dock.politica(janela: false, ocultar: false) == .regular)
     confere("idioma", Idioma.preferido(["pt-BR", "en"]) == "pt" && Idioma.preferido(["fr-FR", "es-419", "en"]) == "es" && Idioma.preferido(["en-US"]) == "en" && Idioma.preferido(["fr-FR"]) == "en" && Idioma.preferido([]) == "en")
-    for t in ["Ocultar o ícone do Dock ao fechar a janela", "Copiar endereço:", "Versão", "Falta liberar permissões", "Pronto para conectar"] { confere("traducao de \(t)", Idioma.textos[t] != nil) }
+    for t in ["Conexão", "Ajustes", "Sobre", "Permissões", "Janela", "Ocultar o ícone do Dock", "O ícone some quando a janela fecha. O app continua na barra de menus.", "Já ligou a chave da tela? O macOS só confirma depois de reabrir o app.", "Sem ninguém por perto", "Idioma", "Segue o idioma do Mac.", "Trocar", "Mostrar o registro no Finder", "O que o app anotou, para descobrir problemas.", "Copiar endereço:", "Versão", "Falta liberar permissões", "Pronto para conectar"] { confere("traducao de \(t)", Idioma.textos[t] != nil) }
     print("unidades testadas, erros: \(ruins)")
     exit(ruins == 0 ? 0 : 1)
 }
