@@ -86,19 +86,14 @@ final class Servidor {
     private var escuta: NWListener?
     private var ipAtual: String?, identidade: sec_identity_t?
     private var cliente: NWConnection?
-    private var emVoo = 0
-    // Hora de saida de cada quadro sem confirmacao, e quanto demoraram os ultimos: e assim que se ve a rede encher.
-    private var saidas: [(quando: Double, bytes: Int, livre: Bool)] = [], capacidade = 0.0, entregues = 0, sondando = true, sozinho = false, baseVista = 0.0, pico = 0
-    private var atrasos: [Double] = [], menorAtraso = 1.0, mandados = 0, ultimaQueda = 0.0, quedas = 0, antesDaQueda = 0
+    private let ritmo = Ritmo()
     private var telaVirtual: TelaVirtual?, saidaTela = 0
     private var fundo: Data?
     private var telaPronta = false, mudouEm = 0.0, avisoTela = 0, retomadas = 0, retomando = false, monitores: [CGDirectDisplayID] = []
     private var querCopiar = true, querBloquear = false, querApagar = false, apagado = false, saiuDeProposito = false
-    private var pulados = 0, puladosTotal = 0, puladosMedindo = 0, puladosSemSaida = 0
     private var pausado = false // a janela no Windows esta minimizada: som e conexao seguem, imagem nao
     // Imagem espera aqui, e nao dentro da conexao: assim som, cursor e respostas passam na frente dela.
     private var imagens: [Data] = [], saindo = false
-    private var menorRecente = 1.0 // menor atraso desde a ultima vez que o normal da rede foi confirmado
     private var ultimoCursor = Data()
     private var falhas: [String: [Date]] = [:], jaEntraram: Set<String> = []
     private var timers: [DispatchSourceTimer] = []
@@ -128,25 +123,13 @@ final class Servidor {
         fila.async { [self] in
             video.podeEnviar = { [unowned self] in
                 guard cliente != nil, !pausado else { return false }
-                let agora = ProcessInfo.processInfo.systemUptime
-                var espera = saidas.first.map { agora - $0.quando } ?? 0
-                if espera > 8 { emVoo = 0; saidas = []; espera = 0 }
-                // Se o quadro mais antigo ja espera demais, a rede esta cheia: mandar outro so aumentaria o atraso.
-                if sondando ? emVoo > 0 : emVoo >= 30 || espera > menorAtraso + 0.08 {
-                    pulados += 1; puladosTotal += 1
-                    if sondando { puladosMedindo += 1 } else if !imagens.isEmpty { puladosSemSaida += 1 }
-                    return false
-                }
-                sozinho = sondando
-                emVoo += 1
-                return true
+                return ritmo.podeEnviar(esperandoSair: !imagens.isEmpty)
             }
             video.aoComprimir = { [unowned self] chave, dados in
-                saidas.append((ProcessInfo.processInfo.systemUptime, dados.count, saidas.isEmpty))
-                mandados += dados.count
+                ritmo.saiu(dados.count)
                 enviarImagem(Msg.quadro, Data([chave ? 1 : 0]) + dados)
             }
-            video.aoDesistir = { [unowned self] in emVoo = max(0, emVoo - 1) }
+            video.aoDesistir = { [unowned self] in ritmo.desistiu() }
             video.aoOuvir = { [unowned self] d in enviar(Msg.som, d) }
             arquivos.aoColocar = { [unowned self] urls, id in
                 fila.async { [self] in // na mesma fila de quem vigia as copias, para nao oferecer de volta ao Windows
@@ -168,8 +151,7 @@ final class Servidor {
                 }
             }
             video.aoMudarTela = { [unowned self] w, h in
-                emVoo = 0
-                saidas = []
+                ritmo.esvaziar()
                 var d = Data(); d.põe(UInt32(w)); d.põe(UInt32(h))
                 enviarImagem(Msg.tela, d) // na mesma fila: nunca passa na frente de um quadro da tela anterior
             }
@@ -189,7 +171,7 @@ final class Servidor {
             abrirPorta()
             aCada(5) { [unowned self] in abrirPorta() }
             aCada(0.25) { [unowned self] in ajustarQualidade() }
-            aCada(5) { [unowned self] in if cliente != nil, let r = video.resumo() { log("5s: \(r) pulados=\(puladosTotal) medindo=\(puladosMedindo) semsaida=\(puladosSemSaida) rede=\(Int(menorAtraso * 1000))ms cabe=\(Int(capacidade / 1_000_000))M"); puladosTotal = 0; puladosMedindo = 0; puladosSemSaida = 0 } }
+            aCada(5) { [unowned self] in if cliente != nil, let r = video.resumo() { log("5s: \(r) \(ritmo.resumo())") } }
             aCada(1.0 / 30) { [unowned self] in verCursor() }
             aCada(0.4) { [unowned self] in verTextoCopiado() }
             aCada(1) { [unowned self] in manterApagado(); conferirMesa() }
@@ -313,7 +295,7 @@ final class Servidor {
         case Msg.pausar where d.count == 1:
             pausado = d[d.startIndex] == 1
             log(pausado ? "imagem pausada" : "imagem de volta")
-            if !pausado { atrasos = []; baseVista = ProcessInfo.processInfo.systemUptime; video.quadroChave() }
+            if !pausado { ritmo.retomar(); video.quadroChave() }
         case Msg.sair: saiuDeProposito = true; c.cancel(); encerrar(c)
         case Msg.ping: enviar(Msg.pong, d)
         case Msg.arqInicio...Msg.arqCancelar:
@@ -321,21 +303,7 @@ final class Servidor {
             arquivos.tratar(tipo, d)
         case Msg.copiaEspera: marcarEspera()
         case Msg.recebido:
-            emVoo = max(0, emVoo - 1)
-            if !saidas.isEmpty {
-                let agora = ProcessInfo.processInfo.systemUptime, q = saidas.removeFirst(), a = agora - q.quando
-                atrasos.append(a)
-                menorRecente = min(menorRecente, a)
-                entregues += q.bytes
-                // Quadro grande que viajou sem fila na frente: o tempo a mais que ele levou diz quanto a rede entrega.
-                if !sondando, q.livre, q.bytes > 60_000, a - menorAtraso > max(0.006, a / 8) { // diferenca pequena demais nao mede nada
-                    let v = Double(q.bytes) * 8 / (a - menorAtraso)
-                    capacidade = capacidade == 0 ? v : capacidade + (v - capacidade) * (v > capacidade ? 0.5 : 0.3)
-                }
-                // Quadro que viajou sozinho mostra o atraso real da rede, sem fila.
-                if sondando && sozinho { sondando = false; menorAtraso = a; baseVista = agora; menorRecente = 1 }
-                else if a < menorAtraso * 1.1 { menorAtraso = min(a, menorAtraso); baseVista = agora; menorRecente = 1 }
-            }
+            ritmo.confirmado()
         case Msg.qualidade where d.count == 2: video.mudarLimite(Int(d.u16(0))); log("qualidade \(d.u16(0))M")
         default: break
         }
@@ -418,8 +386,6 @@ final class Servidor {
         saiuDeProposito = false
         colarPreso = nil
         ultimoCursor = Data()
-        emVoo = 0
-        pulados = 0
         mudancaTexto = NSPasteboard.general.changeCount
         IOPMAssertionCreateWithName(kIOPMAssertionTypePreventUserIdleDisplaySleep as CFString, IOPMAssertionLevel(kIOPMAssertionLevelOn),
             "Command Remote Desktop conectado" as CFString, &energia)
@@ -433,8 +399,8 @@ final class Servidor {
         log("conectado: \(c.endpoint)")
         aoMudar(.conectado)
         video.mudarLimite(maxMbps)
-        pausado = false; imagens = []; saindo = false; menorRecente = 1; puladosMedindo = 0; puladosSemSaida = 0
-        atrasos = []; saidas = []; menorAtraso = 1; mandados = 0; entregues = 0; sondando = true; sozinho = false; quedas = 0; antesDaQueda = 0; pico = 0; capacidade = 0
+        pausado = false; imagens = []; saindo = false
+        ritmo.recomecar()
         prepararTela(tela)
     }
 
@@ -636,51 +602,8 @@ final class Servidor {
     /// Alguem conectado agora? Quem chama e o menu, na linha principal.
 
     private func ajustarQualidade() {
-        guard cliente != nil else { return }
-        defer { pulados = 0; mandados = 0; entregues = 0; atrasos.removeAll(keepingCapacity: true) }
-        // Quadro que saiu e nao foi confirmado tambem conta: e o primeiro sinal de rede travada.
-        let agora = ProcessInfo.processInfo.systemUptime
-        var pior = atrasos.isEmpty ? 0 : atrasos.reduce(0, +) / Double(atrasos.count)
-        if let s = saidas.first { pior = max(pior, agora - s.quando) }
-        pico = max(entregues, pico * 9 / 10)
-        if sondando { return }
-        // Faz tempo que nao se ve a rede vazia: esvazia por um instante e mede de novo.
-        // Se algum quadro passou quase sem fila, ele ja mostrou o normal da rede, e nao e preciso segurar a imagem.
-        if agora - baseVista > 10 && !atrasos.isEmpty {
-            if menorRecente < menorAtraso + 0.015 { menorAtraso = menorRecente; baseVista = agora; menorRecente = 1 }
-            else { sondando = true; sozinho = false; return }
-        }
-        let folga = pior - menorAtraso, fora = menorAtraso > DE_FORA
-        let calma = folga < 0.025 && mandados * 32 < video.bitrate / 4
-        if fora, capacidade > 0 {
-            // Rede de fora ja medida: nunca passa do que ela mostrou entregar. Com a tela calma, descansa na metade disso, para a proxima troca sair leve.
-            let teto = max(6_000_000, Int(capacidade * 0.8)), descanso = min(video.limite, max(6_000_000, Int(min(capacidade, 200_000_000) * 0.4)))
-            if video.bitrate > teto { video.mudarBitrate(max(teto, video.bitrate * 85 / 100)); return }
-            if calma, pulados == 0 { // quadro pulado e rede cheia, e nao calma
-                if video.bitrate > descanso { video.mudarBitrate(max(descanso, video.bitrate * 93 / 100)) }
-                else if agora - ultimaQueda > 2 { video.mudarBitrate(min(descanso, video.bitrate * 120 / 100)) }
-                return
-            }
-            if folga < 0.025, pulados == 0, video.bitrate >= teto { return }
-        } else if fora, calma, video.bitrate > 6_000_000 {
-            video.mudarBitrate(max(6_000_000, video.bitrate * 93 / 100))
-            return
-        }
-        if folga > 0.06 || pulados > 2 {
-            // Desce para perto do que a rede de fato entregou, no maximo a cada 0,4 s.
-            guard agora - ultimaQueda > 0.4 else { return }
-            // Uma travada isolada (pacote perdido) corta pouco; fila que continua cheia corta bastante.
-            quedas = agora - ultimaQueda < 0.9 ? quedas + 1 : 0
-            if quedas == 0 { antesDaQueda = video.bitrate }
-            // Fila que nao esvazia: o que chegou do outro lado e o que cabe.
-            else if capacidade > 0 { capacidade = min(capacidade, max(3_000_000, Double(pico) * 32 * 1.2)) }
-            ultimaQueda = agora
-            video.mudarBitrate(quedas == 0 ? video.bitrate * 85 / 100 : min(video.bitrate, max(video.bitrate * 60 / 100, pico * 32 * 8 / 10)))
-        } else if folga < 0.025, agora - ultimaQueda > 0.7 {
-            // Volta depressa ate perto de onde estava; dali em diante, so sobe se a rede for de casa ou se o limite estiver em uso.
-            if video.bitrate < antesDaQueda * (quedas == 0 ? 95 : 70) / 100 { video.mudarBitrate(video.bitrate * 108 / 100) }
-            else if !fora && pior < 0.03 || mandados * 32 > video.bitrate / 2 { video.mudarBitrate(video.bitrate * 105 / 100) }
-        }
+        guard cliente != nil, let novo = ritmo.ajustar(bitrate: video.bitrate, limite: video.limite) else { return }
+        video.mudarBitrate(novo)
     }
 
     /// Manda o desenho do cursor quando ele muda: [ponto x][ponto y] (2 bytes cada) + PNG.

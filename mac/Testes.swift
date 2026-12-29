@@ -2,6 +2,63 @@
 #if TESTE
 import AppKit
 
+/// Uma rede de mentira, com relogio de mentira: segundos de imagem passam num instante e dao sempre o mesmo resultado.
+private final class RedeSimulada {
+    let r = Ritmo(); var agora = 1000.0, bitrate = 20_000_000, limite = BITRATE_MAX
+    var cabe: Double, ida: Double, parada = false // bits por segundo; segundos de ida e volta
+    private var livre = 0.0, chegadas: [Double] = [], ajuste = 1000.25, quadros = 0
+    private(set) var enviados = 0, atraso = 0.0, media = 0
+    init(_ cabe: Double, _ ida: Double) { self.cabe = cabe; self.ida = ida; r.agora = { [unowned self] in agora }; r.recomecar() }
+    /// Roda e mede so este trecho. `cheio`: quanto do bitrate a imagem usa (1 = tela mudando sem parar).
+    func rodar(_ segundos: Double, cheio: Double = 1) {
+        var soma = 0.0, voltas = 0; enviados = 0; atraso = 0
+        for _ in 0..<Int(segundos * 60) {
+            // Cada confirmacao chega na sua hora, e nao so na hora do proximo quadro. Rede parada atrasa, mas nao perde nada.
+            let antes = agora, quadro = antes + 1.0 / 60
+            while !parada, let c = chegadas.first, c <= quadro { chegadas.removeFirst(); agora = max(agora, c); r.confirmado() }
+            agora = quadro; quadros += 1
+            if r.podeEnviar(esperandoSair: false) {
+                // A cada 2 s, uma troca de janela: quadro bem maior.
+                let b = max(200, Int(Double(bitrate) / 480 * cheio * (quadros % 120 < 2 ? 6 : 1))); r.saiu(b); enviados += 1
+                livre = max(livre, agora) + Double(b) * 8 / cabe
+                chegadas.append(livre + ida); atraso = max(atraso, livre + ida - agora)
+            }
+            if agora >= ajuste { ajuste += 0.25; if let n = r.ajustar(bitrate: bitrate, limite: limite) { bitrate = min(max(n, BITRATE_MIN), limite) } }
+            soma += Double(bitrate); voltas += 1
+        }
+        media = Int(soma / Double(voltas))
+    }
+    func mostrar(_ nome: String) { print("rede \(nome): \(media / 1000)k, \(enviados) quadros, atraso ate \(Int(atraso * 1000))ms") }
+}
+
+private func testarRitmo(_ confere: (String, Bool) -> Void) {
+    let casa = RedeSimulada(1e9, 0.002)
+    casa.rodar(30); casa.rodar(10); casa.mostrar("de casa")
+    confere("rede de casa chega na qualidade maxima", casa.media > 75_000_000 && casa.enviados > 570)
+    let limitada = RedeSimulada(1e9, 0.002); limitada.limite = 25_000_000
+    limitada.rodar(30); confere("respeita o limite escolhido", limitada.bitrate <= 25_000_000 && limitada.media > 20_000_000)
+    let lenta = RedeSimulada(10e6, 0.04)
+    lenta.rodar(30); lenta.rodar(20); lenta.mostrar("lenta")
+    confere("rede lenta: cabe nela e nao atrasa", lenta.media > 4_000_000 && lenta.media < 11_000_000 && lenta.atraso < 0.3 && lenta.enviados > 600)
+    let piora = RedeSimulada(200e6, 0.03)
+    piora.rodar(20); piora.cabe = 8e6; piora.rodar(1); piora.rodar(1); piora.mostrar("logo depois de piorar")
+    confere("rede que piora: reage em um segundo", piora.media < 50_000_000)
+    confere("rede que piora: nao empilha quadros", piora.atraso < 1)
+    piora.rodar(10); piora.rodar(10); piora.mostrar("que piorou")
+    confere("rede que piora: a qualidade desce", piora.media < 9_000_000 && piora.atraso < 0.3 && piora.enviados > 300)
+    piora.cabe = 1e9; piora.ida = 0.002; piora.rodar(40); piora.rodar(5); piora.mostrar("que melhorou")
+    confere("rede que melhora: a qualidade volta", piora.media > 60_000_000)
+    let calma = RedeSimulada(100e6, 0.03)
+    calma.rodar(20); calma.rodar(5); let ocupada = calma.media; calma.mostrar("de fora, tela cheia"); calma.rodar(20, cheio: 0.01); calma.rodar(5, cheio: 0.01); calma.mostrar("de fora, tela calma")
+    confere("de fora, com a tela calma, descansa numa qualidade menor", calma.media < ocupada * 85 / 100 && calma.media >= 6_000_000)
+    let muda = RedeSimulada(100e6, 0.02)
+    muda.rodar(10); muda.parada = true; muda.rodar(2); muda.rodar(4); let parou = muda.enviados
+    muda.rodar(4); let voltou = muda.enviados; muda.parada = false; muda.rodar(10); muda.mostrar("que parou")
+    confere("rede parada: para de mandar", parou == 0)
+    confere("sem resposta por 8 s, tenta de novo", voltou > 0)
+    confere("e a imagem volta", muda.enviados > 500)
+}
+
 /// Se um teste foi pedido na linha de comando, roda e sai. Senao, a copia de teste abre como o app.
 func rodarTestes() {
     // CommandRemote trava <pasta>: um arquivo que nunca abre nao pode parar quem chama
@@ -80,6 +137,7 @@ func rodarTestes() {
         confere("dock", Dock.politica(boasVindas: false, ocultar: true) == .accessory && Dock.politica(boasVindas: true, ocultar: true) == .regular && Dock.politica(boasVindas: false, ocultar: false) == .regular)
         confere("idioma", Idioma.preferido(["pt-BR", "en"]) == "pt" && Idioma.preferido(["fr-FR", "es-419", "en"]) == "es" && Idioma.preferido(["en-US"]) == "en" && Idioma.preferido(["fr-FR"]) == "en" && Idioma.preferido([]) == "en")
         for t in ["Conexão", "Ajustes", "Sobre", "Permissões", "Janela", "Ocultar o ícone do Dock", "O app fica só na barra de menus.", "Já ligou a chave da tela? O macOS só confirma depois de reabrir o app.", "Sem ninguém por perto", "Idioma", "Segue o idioma do Mac.", "Trocar", "Mostrar o registro no Finder", "O que o app anotou, para descobrir problemas.", "Permitir conexões", "Acesso remoto desligado", "O acesso remoto foi desligado neste Mac.", "Desligar o acesso remoto?", "Há alguém conectado. A sessão será encerrada, e só dá para ligar de novo neste Mac.", "Desligar", "Fechar", "Versão", "Falta liberar permissões", "Pronto para conectar"] { confere("traducao de \(t)", Idioma.textos[t] != nil) }
+        testarRitmo(confere)
         print("unidades testadas, erros: \(ruins)")
         exit(ruins == 0 ? 0 : 1)
     }
