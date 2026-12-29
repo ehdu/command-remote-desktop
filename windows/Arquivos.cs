@@ -6,7 +6,8 @@ namespace CommandRemoteDesktop;
 
 sealed record ItemArq(string nome, long tam, bool pasta);
 /// imagem: um PNG que foi copiado como imagem, e nao como arquivo. Uma versao antiga ignora a marca e recebe o arquivo.
-sealed record ListaArq(uint id, List<ItemArq> itens, bool imagem = false)
+/// segue: este Mac termina de mandar uma copia mesmo que outra coisa seja copiada no meio.
+sealed record ListaArq(uint id, List<ItemArq> itens, bool imagem = false, bool segue = false)
 {
     public long Total => itens.Sum(i => i.tam);
 }
@@ -59,9 +60,12 @@ sealed class Arquivos : IDisposable
                 {
                     case Msg.ArqOferta:
                         FecharDownload();
+                        var antes = fluxo;
                         oferta = JsonSerializer.Deserialize<ListaArq>(d);
+                        if (oferta is { segue: false } && antes is { Andando: true }) antes.Quebrar(); // misturaria os arquivos das duas
                         if (oferta != null) AoOferecer?.Invoke(oferta);
                         break;
+                    case Msg.ArqDadosMac when id == fluxo?.Lista.id && fluxo.Chegou(d): AoAndar?.Invoke("", 0, 0); break;
                     case Msg.ArqDadosMac when baixando && id == oferta?.id: Gravar(d.AsSpan(4)); con.Enviar(Msg.ArqAck, Id(id)); break;
                     case Msg.ArqFimMac when baixando && id == oferta?.id:
                         if (indice < oferta.itens.Count) throw new IOException(T("a cópia chegou incompleta"));
@@ -70,7 +74,8 @@ sealed class Arquivos : IDisposable
                         break;
                     case Msg.ArqAckMac: try { janela.Release(); } catch (SemaphoreFullException) { } break;
                     case Msg.ArqPronto when id == ultimoId: ultimoId = 0; Interlocked.Exchange(ref esperaAte, 0); AoChegarNoMac?.Invoke(); break;
-                    case Msg.ArqErro: Interlocked.Exchange(ref esperaAte, 0); enviando?.Cancel(); FecharDownload(); AoFalhar?.Invoke(Encoding.UTF8.GetString(d)); break;
+                    case Msg.ArqErro when fluxo?.Limpou() == true: break;
+                    case Msg.ArqErro: fluxo?.Quebrar(); Interlocked.Exchange(ref esperaAte, 0); enviando?.Cancel(); FecharDownload(); AoFalhar?.Invoke(Encoding.UTF8.GetString(d)); break;
                 }
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or ArgumentException or NotSupportedException)
@@ -83,6 +88,30 @@ sealed class Arquivos : IDisposable
     }
 
     // ---- Mac -> Windows
+
+    FluxoMac? fluxo; // a copia que esta sendo colada, ou a ultima que foi
+    public bool Colando => fluxo is { Andando: true };
+
+    /// Poe na area de transferencia do Windows os arquivos oferecidos; so vem quando alguem colar. Devolve o numero da copia, ou 0.
+    public uint Prometer()
+    {
+        ListaArq l; lock (trava) { if (oferta == null) return 0; l = oferta; }
+        var f = new FluxoMac(l, id => con.Enviar(Msg.ArqPedir, Id(id)), id => con.Enviar(Msg.ArqAck, Id(id)), () => con.Enviar(Msg.ArqCancelar, default));
+        return CopiaDoMac.Colocar(new CopiaDoMac(f, Comecar));
+    }
+    /// O Mac manda uma copia por vez.
+    bool Comecar(FluxoMac f)
+    {
+        lock (trava)
+        {
+            if (acabou) return false;
+            if (f == fluxo) return true;
+            if (baixando || Colando) { AoFalhar?.Invoke(T("Espere a cópia em andamento terminar e cole de novo.")); return false; }
+            fluxo?.Quebrar(); fluxo = f;
+            return true;
+        }
+    }
+    bool acabou;
 
     /// Traz para uma pasta temporaria os arquivos que o Mac ofereceu.
     public void Baixar()
@@ -108,16 +137,16 @@ sealed class Arquivos : IDisposable
     /// Nome do Mac -> caminho valido no Windows, sempre dentro da pasta temporaria.
     string Destino(string nome)
     {
-        var partes = nome.Split('/').Select(p =>
+        var c = Path.GetFullPath(Path.Combine([pasta, .. Limpo(nome)]));
+        if (!c.StartsWith(pasta + Path.DirectorySeparatorChar)) throw new IOException(T("nome de arquivo inválido"));
+        return c;
+    }
+    public static string[] Limpo(string nome) => nome.Split('/').Select(p =>
         {
             var s = string.Concat(p.Select(c => ruins.Contains(c) ? '_' : c)).TrimEnd('.', ' ');
             if (s == "") s = "_";
             return reservados.Contains(s.Split('.')[0]) ? "_" + s : s;
-        });
-        var c = Path.GetFullPath(Path.Combine([pasta, .. partes]));
-        if (!c.StartsWith(pasta + Path.DirectorySeparatorChar)) throw new IOException(T("nome de arquivo inválido"));
-        return c;
-    }
+        }).ToArray();
 
     void Avancar()
     {
@@ -234,7 +263,7 @@ sealed class Arquivos : IDisposable
         con.Enviar(Msg.ArqCancelar, default);
     }
 
-    public void Dispose() { enviando?.Cancel(); lock (trava) FecharDownload(); }
+    public void Dispose() { enviando?.Cancel(); lock (trava) { acabou = true; FecharDownload(); fluxo?.Quebrar(); } CopiaDoMac.Tirar(); }
 }
 
 /// Cartao de aviso sobre a tela do Mac, no estilo do Windows 11. Nao rouba o foco.
@@ -245,6 +274,7 @@ sealed class PainelArquivos : Form
     readonly System.Windows.Forms.Timer some = new(), giro = new() { Interval = 16 };
     string titulo = "", texto = "";
     int parte = -1, passo;
+    bool esperando;
     float escala = 1;
     Rectangle rTitulo, rTexto, rLinha;
     Font fTitulo = new("Segoe UI", 1), fTexto = new("Segoe UI", 1);
@@ -256,23 +286,28 @@ sealed class PainelArquivos : Form
         AutoScaleMode = AutoScaleMode.None; DoubleBuffered = true;
         Controls.Add(acao); Controls.Add(fechar);
         acao.Click += (_, _) => aoClicar?.Invoke();
-        fechar.Click += (_, _) => Hide();
+        fechar.Click += (_, _) => { aoRecusar?.Invoke(); Hide(); };
         some.Tick += (_, _) => { some.Stop(); Hide(); };
         giro.Tick += (_, _) => { passo++; Invalidate(Rectangle.Inflate(rLinha, 2, 2)); };
     }
 
-    public void Mostrar(Form dono, string t, string? botao, Action? clique, int porMil = -1, int segundos = 0, string? titulo = null)
+    Action? aoRecusar;
+
+    /// Com titulo, fica no centro; sem, no canto. `recusar` = texto do segundo botao, que so fecha e chama `aoRecusar`.
+    public void Mostrar(Form dono, string t, string? botao, Action? clique, int porMil = -1, int segundos = 0, string? titulo = null, bool espera = true, string? recusar = null, Action? aoRecusar = null)
     {
         some.Stop(); Vestir();
+        espera &= titulo != null && porMil < 0; esperando = espera; this.aoRecusar = aoRecusar;
+        fechar.Text = recusar ?? T("Fechar");
         texto = t; this.titulo = titulo ?? ""; parte = porMil; aoClicar = clique;
         acao.Text = botao ?? ""; acao.Exibir(botao != null);
-        acao.Principal = titulo == null && porMil < 0;
-        fechar.Exibir(titulo == null && porMil < 0); // so esconde o aviso
+        acao.Principal = !espera && porMil < 0;
+        fechar.Exibir(recusar != null || titulo == null && porMil < 0); // so esconde o aviso
         Arrumar(dono.DeviceDpi / 96f);
         Location = titulo != null
             ? new Point(dono.Left + (dono.Width - Width) / 2, dono.Top + (dono.Height - Height) / 2)
             : new Point(dono.Bounds.Right - Width - (int)(24 * escala), dono.Bounds.Bottom - Height - (int)(24 * escala));
-        giro.Enabled = titulo != null;
+        giro.Enabled = espera;
         if (!Visible && dono.Visible) Show(dono);
         Invalidate();
         if (segundos > 0) { some.Interval = segundos * 1000; some.Start(); }
@@ -296,7 +331,7 @@ sealed class PainelArquivos : Form
         if (titulo != "") { rTitulo = new(m, y, util, TextRenderer.MeasureText(titulo, fTitulo, new Size(util, 0), formato).Height); y = rTitulo.Bottom + E(6); }
         rTexto = new(m, y, util, TextRenderer.MeasureText(texto, fTexto, new Size(util, 0), formato).Height); y = rTexto.Bottom;
         rLinha = Rectangle.Empty;
-        if (parte >= 0 || titulo != "") { rLinha = new(m, y + E(16), util, Math.Max(2, E(4))); y = rLinha.Bottom; }
+        if (parte >= 0 || esperando) { rLinha = new(m, y + E(16), util, Math.Max(2, E(4))); y = rLinha.Bottom; }
         int x = l - m;
         if (acao.Visivel || fechar.Visivel)
         {

@@ -29,9 +29,9 @@ enum Msg {
     static let entrar: UInt8 = 1, mover: UInt8 = 2, botao: UInt8 = 3, roda: UInt8 = 4, tecla: UInt8 = 5
     static let texto: UInt8 = 6, pedirChave: UInt8 = 7, ping: UInt8 = 8, recebido: UInt8 = 9
     static let arqInicio: UInt8 = 10, arqDados: UInt8 = 11, arqFim: UInt8 = 12, arqAck: UInt8 = 13, arqPedir: UInt8 = 14, arqCancelar: UInt8 = 15
-    static let qualidade: UInt8 = 16, letra: UInt8 = 17, sair: UInt8 = 18, pausar: UInt8 = 19
+    static let qualidade: UInt8 = 16, letra: UInt8 = 17, sair: UInt8 = 18, pausar: UInt8 = 19, copiaEspera: UInt8 = 20
     // Mac -> cliente
-    static let resposta: UInt8 = 129, tela: UInt8 = 130, quadro: UInt8 = 131, textoMac: UInt8 = 132, pong: UInt8 = 133, cursor: UInt8 = 134, som: UInt8 = 135, fundo: UInt8 = 146
+    static let resposta: UInt8 = 129, tela: UInt8 = 130, quadro: UInt8 = 131, textoMac: UInt8 = 132, pong: UInt8 = 133, cursor: UInt8 = 134, som: UInt8 = 135, fundo: UInt8 = 146, colarMenu: UInt8 = 147
     static let arqOferta: UInt8 = 140, arqDadosMac: UInt8 = 141, arqFimMac: UInt8 = 142, arqAckMac: UInt8 = 143, arqPronto: UInt8 = 144, arqErro: UInt8 = 145
 }
 
@@ -137,6 +137,15 @@ final class Entrada {
         pos = novo
         enviar(e)
     }
+
+    var ponteiro: CGPoint { pos }
+    var apertando: Bool { !botoes.isEmpty }
+    func toque(_ codigo: CGKeyCode, _ m: CGEventFlags = []) {
+        for d in [true, false] { let e = CGEvent(keyboardEventSource: fonte, virtualKey: codigo, keyDown: d); e?.flags = m; enviar(e) }
+    }
+    func colar() { toque(9, .maskCommand) }
+    /// Volta ao ponto de um clique que ficou segurado.
+    func voltar(a p: CGPoint) { pos = p; enviar(CGEvent(mouseEventSource: fonte, mouseType: .mouseMoved, mouseCursorPosition: p, mouseButton: .left)) }
 
     func botao(_ b: UInt8, _ apertou: Bool) {
         guard b < 5 else { return } // 3 e 4 sao os laterais: vao puros, e o macOS aplica o que estiver configurado nos Ajustes
@@ -628,6 +637,78 @@ final class Servidor {
     private let fila = DispatchQueue(label: "command-remote", qos: .userInteractive)
     private lazy var video = Video(fila: fila)
     private let entrada = Entrada()
+    // Copia grande que ficou no Windows: so vem quando colarem. O "Colar" de um menu fica segurado ate ela chegar.
+    private var espera = -1 // changeCount do lugar guardado na area de transferencia
+    private var colarPreso: CGPoint?
+    private var menuDoBotaoDireito: CGPoint? // onde abriram o menu; vazio = menu la de cima
+    private var menuPreso: CGPoint?
+    private var embaixo: AXUIElement?
+
+    private func marcarEspera() {
+        colarPreso = nil
+        let pasta = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("local.command-remote-desktop/espera", isDirectory: true)
+        // Se um programa colar por outro caminho, sai este recado, e nao a copia antiga do Mac.
+        let u = pasta.appendingPathComponent(Idioma.aviso("A cópia ainda está no Windows") + ".txt")
+        try? FileManager.default.createDirectory(at: pasta, withIntermediateDirectories: true)
+        try? Idioma.aviso("Para trazer os arquivos, cole de novo com Ctrl+V.").write(to: u, atomically: true, encoding: .utf8)
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.writeObjects([u as NSURL])
+        mudancaTexto = NSPasteboard.general.changeCount
+        espera = mudancaTexto
+    }
+
+    private func clicar(_ b: UInt8, _ apertou: Bool) {
+        if apertou {
+            if b == 0, espera == NSPasteboard.general.changeCount, MenuColar.sob(entrada.ponteiro) {
+                // Fecha o menu ja, como num clique normal. Quando a copia chegar, ele e aberto e clicado de novo no mesmo lugar.
+                colarPreso = entrada.ponteiro; menuPreso = menuDoBotaoDireito
+                entrada.toque(53) // Esc
+                let onde = menuPreso, c = cliente
+                fila.asyncAfter(deadline: .now() + 0.35) { [self] in // o menu some aos poucos
+                    guard c === cliente, colarPreso != nil else { return }
+                    embaixo = onde.flatMap { MenuColar.elemento($0) }
+                    enviar(Msg.colarMenu, Data())
+                }
+                return
+            }
+            // Botao direito, ou Control + clique, abre o menu ali. Qualquer outro clique e o menu Editar, la em cima.
+            if b == 1 { menuDoBotaoDireito = entrada.ponteiro } else if b == 0 { menuDoBotaoDireito = nil }
+        }
+        entrada.botao(b, apertou) // soltar um botao que nao foi apertado nao faz nada
+    }
+
+    /// A copia chegou: cola onde a pessoa tinha pedido.
+    private func soltarColar(_ vez: Int = 0) {
+        guard let p = colarPreso, let c = cliente else { return }
+        func depois(_ s: Double, _ f: @escaping () -> Void) { fila.asyncAfter(deadline: .now() + s) { [self] in if c === cliente, colarPreso == p { f() } } }
+        // Esta arrastando alguma coisa: espera soltar.
+        if entrada.apertando { if vez < 50 { depois(0.1) { [self] in soltarColar(vez + 1) } } else { desistirDoMenu("mouse apertado") }; return }
+        guard let r = menuPreso else { colarPreso = nil; entrada.colar(); log("colou pelo teclado"); return } // menu Editar: e o mesmo que Command+V
+        // Mudaram de janela enquanto a copia vinha: nao cola no lugar errado.
+        guard let antes = embaixo, let agora = MenuColar.elemento(r), CFEqual(antes, agora) else { desistirDoMenu("o lugar mudou"); return }
+        let volta = entrada.ponteiro
+        entrada.voltar(a: r); entrada.botao(1, true); entrada.botao(1, false)
+        func achar(_ n: Int) {
+            depois(0.08) { [self] in
+                if n == 1 { entrada.voltar(a: p) }
+                guard n > 1, MenuColar.sob(p) else {
+                    if n < 12 { achar(n + 1) } else { entrada.toque(53); entrada.voltar(a: volta); desistirDoMenu("o menu nao abriu igual") }
+                    return
+                }
+                entrada.botao(0, true); entrada.botao(0, false)
+                colarPreso = nil
+                entrada.voltar(a: volta)
+                log("colou pelo menu")
+            }
+        }
+        achar(0)
+    }
+
+    private func desistirDoMenu(_ motivo: String) {
+        colarPreso = nil
+        log("nao colou pelo menu: \(motivo)")
+        enviar(Msg.arqErro, Data(Idioma.aviso("A cópia chegou ao Mac. Agora é só colar de novo.").utf8))
+    }
     private lazy var arquivos = Transferencias { [unowned self] t, d in fila.async { self.enviar(t, d) } }
     private var escuta: NWListener?
     private var ipAtual: String?, identidade: sec_identity_t?
@@ -703,6 +784,7 @@ final class Servidor {
                     NSPasteboard.general.writeObjects(urls)
                     mudancaTexto = NSPasteboard.general.changeCount
                     enviar(Msg.arqPronto, id)
+                    soltarColar()
                 }
             }
             arquivos.aoColocarImagem = { [unowned self] png, id in
@@ -712,6 +794,7 @@ final class Servidor {
                     mudancaTexto = NSPasteboard.general.changeCount
                     log("imagem recebida: \(png.count / 1024) kB")
                     enviar(Msg.arqPronto, id)
+                    soltarColar()
                 }
             }
             video.aoMudarTela = { [unowned self] w, h in
@@ -815,7 +898,7 @@ final class Servidor {
         case Msg.mover where d.count == 4: entrada.mover(d.u16(0), d.u16(2))
         case Msg.botao where d.count == 6:
             entrada.mover(d.u16(2), d.u16(4))
-            entrada.botao(d[d.startIndex], d[d.startIndex + 1] == 1)
+            clicar(d[d.startIndex], d[d.startIndex + 1] == 1)
         case Msg.roda where d.count == 4: entrada.roda(d.i16(0), d.i16(2))
         case Msg.tecla where d.count == 3: entrada.teclaDoWindows(d.u16(0), d[d.startIndex + 2] == 1)
         case Msg.letra where d.count >= 4 && d.count <= 12 && d.count % 2 == 0:
@@ -833,7 +916,10 @@ final class Servidor {
             if !pausado { atrasos = []; baseVista = ProcessInfo.processInfo.systemUptime; video.quadroChave() }
         case Msg.sair: saiuDeProposito = true; c.cancel(); encerrar(c)
         case Msg.ping: enviar(Msg.pong, d)
-        case Msg.arqInicio...Msg.arqCancelar: arquivos.tratar(tipo, d)
+        case Msg.arqInicio...Msg.arqCancelar:
+            if tipo == Msg.arqCancelar { colarPreso = nil }
+            arquivos.tratar(tipo, d)
+        case Msg.copiaEspera: marcarEspera()
         case Msg.recebido:
             emVoo = max(0, emVoo - 1)
             if !saidas.isEmpty {
@@ -924,6 +1010,7 @@ final class Servidor {
         cliente = c
         video.escondendo = false; video.segurando = false; video.telaCerta = nil
         saiuDeProposito = false
+        colarPreso = nil
         ultimoCursor = Data()
         emVoo = 0
         pulados = 0
@@ -1005,9 +1092,12 @@ final class Servidor {
         // Fechou a janela: bloqueia ja. Queda: espera, para quem reconectar achar tudo como estava.
         saidaTela += 1
         let s = saidaTela
-        if saiuDeProposito { guardarMac(s) {} }
+        let jaGuardou = saiuDeProposito
+        if jaGuardou { guardarMac(s) {} }
         fila.asyncAfter(deadline: .now() + ESPERA_QUEDA) { [weak self] in
             guard let self, s == self.saidaTela, self.cliente == nil else { return }
+            // Ja bloqueou ao fechar. Bloquear de novo derrubaria quem entrou depois, por outro programa ou sentado no Mac.
+            if jaGuardou { self.telaVirtual = nil; return }
             self.guardarMac(s) { self.telaVirtual = nil }
         }
         mostrarPronto()

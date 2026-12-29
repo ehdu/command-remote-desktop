@@ -104,6 +104,7 @@ sealed class TelaSessao : Form
     uint copiaTratada, copiaEnviada; // numero da copia do Windows que o Mac ja tem, e da que esta indo
     uint copiaAdiada; // a que ja existia ao conectar, ou grande demais: so vai com Ctrl+V
     bool lendoCopia, colarAoChegar;
+    bool peloMenu; // quem pediu foi o "Colar" de um menu do Mac: la mesmo o clique e solto quando a copia chega
     long ultimoAndamento;
     Rede rede = new();
     int Mbps => maquina.MaxMbps > 0 ? maquina.MaxMbps : rede.Mbps;
@@ -193,7 +194,7 @@ sealed class TelaSessao : Form
         c.AoCair += (motivo, definitivo) => NaTela(() => { if (c == con) Caiu(motivo, definitivo); });
         c.AoMedir += ms => NaTela(() => { if (c == con && !religando) Mediu(ms); });
         if (som != null) c.AoReceberSom += som.Tocar;
-        colarAoChegar = false;
+        colarAoChegar = peloMenu = false;
         LigarArquivos();
         c.Iniciar();
         if (pausado) c.Pausar(true);
@@ -396,13 +397,15 @@ sealed class TelaSessao : Form
     void LigarArquivos()
     {
         var arquivos = this.arquivos = new Arquivos(con!);
-        arquivos.AoFalhar += m => NaTela(() => { colarAoChegar = false; if (copiaTratada != copiaEnviada) copiaAdiada = copiaEnviada; Registro.Escrever(m); painel.Mostrar(this, m, null, null, segundos: 8); });
+        con!.AoColarPeloMenu += () => NaTela(ColarPeloMenu);
+        arquivos.AoFalhar += m => NaTela(() => { Desistir(); if (copiaTratada != copiaEnviada) copiaAdiada = copiaEnviada; Registro.Escrever(m); painel.Mostrar(this, m, null, null, segundos: 8); });
         arquivos.AoAndar += (t, feito, total) =>
         {
             long agora = Environment.TickCount64;
             if (agora - Interlocked.Read(ref ultimoAndamento) < 150) return;
             Interlocked.Exchange(ref ultimoAndamento, agora);
-            NaTela(() => painel.Mostrar(this, t + ": " + T("{0} de {1}", PainelArquivos.Tamanho(feito), PainelArquivos.Tamanho(total)), T("Cancelar"), () => { colarAoChegar = false; copiaAdiada = copiaEnviada; arquivos.Cancelar(); painel.Hide(); }, (int)(feito * 1000 / Math.Max(1, total))));
+            if (t == "" || !colarAoChegar) return; // como no RDP: so aparece quando alguem esta esperando para colar
+            NaTela(() => { if (colarAoChegar) painel.Mostrar(this, T("{0} de {1}", PainelArquivos.Tamanho(feito), PainelArquivos.Tamanho(total)), T("Cancelar"), () => { Desistir(); copiaAdiada = copiaEnviada; arquivos.Cancelar(); painel.Hide(); }, (int)(feito * 1000 / Math.Max(1, total)), titulo: t); });
         };
         arquivos.AoChegarNoMac += () => NaTela(() =>
         {
@@ -415,28 +418,26 @@ sealed class TelaSessao : Form
                 if (lendoCopia) return; // a nova ja esta indo, e cola quando chegar
             }
             if (colarAoChegar) ColarNoMac(); // agora sim
-            else painel.Mostrar(this, T("Pronto para colar no Mac."), null, null, segundos: 3);
         });
         arquivos.AoOferecer += l => NaTela(() =>
         {
             if (!maquina.Copiar) return;
             copiaTratada = GetClipboardSequenceNumber(); // o que vale agora e o que copiaram no Mac
-            // Pouca coisa vem direto; muita, so se voce pedir.
-            if (l.Total <= (Mbps <= 6 ? 3 : 100) * 1024L * 1024) { arquivos.Baixar(); return; }
-            var oque = l.itens.Count(i => !i.nome.Contains('/')) == 1 ? $"\"{l.itens[0].nome}\"" : T("{0} itens", l.itens.Count(i => !i.nome.Contains('/')));
-            painel.Mostrar(this, T("Você copiou {0} no Mac ({1}).", oque, PainelArquivos.Tamanho(l.Total)), T("Trazer para o Windows"), arquivos.Baixar, segundos: 30);
+            // Pouca coisa vem ja, e cola ate em programas que so aceitam arquivos prontos. O resto vem quando colarem, com a janela de copia do Windows.
+            if (!arquivos.Colando && (l.imagem || l.Total <= (Mbps <= 6 ? 3 : 20) * 1024L * 1024)) { arquivos.Baixar(); return; }
+            try { if (arquivos.Prometer() is > 0 and var n) copiaTratada = n; } catch (IOException e) { painel.Mostrar(this, T("Falha ao copiar:") + " " + e.Message, null, null, segundos: 8); }
         });
         arquivos.AoChegarNoWindows += (c, imagem) => NaTela(() =>
         {
             if (imagem)
             {
-                try { Imagens.Colocar(File.ReadAllBytes(c[0])); copiaTratada = GetClipboardSequenceNumber(); painel.Mostrar(this, T("Pronto para colar no Windows."), null, null, segundos: 3); }
+                try { Imagens.Colocar(File.ReadAllBytes(c[0])); copiaTratada = GetClipboardSequenceNumber(); }
                 catch (Exception e) when (e is ExternalException or IOException or ArgumentException or OutOfMemoryException) { Registro.Escrever("imagem do Mac: " + e.Message); painel.Hide(); }
                 return;
             }
             var lista = new System.Collections.Specialized.StringCollection();
             lista.AddRange(c.ToArray());
-            try { Clipboard.SetFileDropList(lista); copiaTratada = GetClipboardSequenceNumber(); painel.Mostrar(this, T("Pronto para colar no Windows."), null, null, segundos: 3); } catch (ExternalException) { }
+            try { Clipboard.SetFileDropList(lista); copiaTratada = GetClipboardSequenceNumber(); } catch (ExternalException) { }
         });
     }
 
@@ -454,9 +455,29 @@ sealed class TelaSessao : Form
         return true;
     }
 
+    void Desistir()
+    {
+        colarAoChegar = false;
+        if (peloMenu) con?.SoltarMenu();
+        peloMenu = false;
+    }
+
+    /// Clicaram em "Colar" num menu do Mac, que segurou o clique: manda a copia, e ele solta quando chegar.
+    void ColarPeloMenu()
+    {
+        if (religando) return; // a conexao nova ja solta
+        peloMenu = true;
+        uint copia = GetClipboardSequenceNumber();
+        if (arquivos is { Enviando: true } || lendoCopia) { colarAoChegar = true; return; }
+        if (!maquina.Copiar || copia == copiaTratada || !Imagens.Copiada() && !IsClipboardFormatAvailable(15)) { Desistir(); return; }
+        colarAoChegar = lendoCopia = true;
+        MandarCopia(copia);
+    }
+
     void ColarNoMac()
     {
         colarAoChegar = false;
+        if (peloMenu) { peloMenu = false; return; }
         if (con is not { } k) return;
         k.Tecla(55, true); k.Tecla(9, true); k.Tecla(9, false); k.Tecla(55, false);
     }
@@ -494,12 +515,12 @@ sealed class TelaSessao : Form
             {
                 Registro.Escrever($"copia nao lida: imagem={imagem} leu={leu}");
                 if (colarAoChegar) painel.Mostrar(this, T("Outro programa está usando a cópia. Aperte Ctrl+V de novo."), null, null, segundos: 6);
-                colarAoChegar = false;
+                Desistir();
                 return;
             }
             // Vieram do proprio Mac: la ja estao copiados.
-            if (!imagem && (c.Count == 0 || c[0].StartsWith(Arquivos.Raiz, StringComparison.OrdinalIgnoreCase))) { copiaTratada = copia; if (colarAoChegar) ColarNoMac(); return; }
-            if (colarAoChegar) painel.Mostrar(this, T("Preparando a cópia para o Mac..."), null, null);
+            if (!imagem && (c.Count == 0 || c[0].StartsWith(Arquivos.Raiz, StringComparison.OrdinalIgnoreCase))) { copiaTratada = copia; if (peloMenu) Desistir(); else if (colarAoChegar) ColarNoMac(); return; }
+            if (colarAoChegar) painel.Mostrar(this, T("Preparando a cópia para o Mac..."), null, null, titulo: T("Enviando para o Mac"));
             if (imagem)
             {
                 var arq = Path.Combine(Arquivos.Raiz, Guid.NewGuid().ToString("N"), T("Imagem") + ".png");
@@ -510,9 +531,10 @@ sealed class TelaSessao : Form
             if (IsDisposed || arquivos == null || religando) return;
             if (tam > limite && !colarAoChegar)
             {
-                // Grande demais para mandar sem ninguem pedir.
+                // Copiar so marca: a grande vai quando colarem, com Ctrl+V ou pelo menu do Mac.
                 copiaAdiada = copia;
-                painel.Mostrar(this, T("A cópia é grande. Para colar no Mac, use Ctrl+V."), null, null, segundos: 5);
+                if (copia == GetClipboardSequenceNumber()) con?.AvisarCopia();
+                Registro.Escrever("copia: grande, espera colarem");
                 return;
             }
             Registro.Escrever($"copia: enviando {(imagem ? "imagem" : c.Count + " item(ns)")}, {(colarAoChegar ? "para colar" : "adiantada")}");
@@ -523,7 +545,7 @@ sealed class TelaSessao : Form
         {
             Registro.Escrever("copia: " + e.Message);
             if (colarAoChegar) painel.Mostrar(this, T("Falha ao copiar:") + " " + e.Message, null, null, segundos: 8);
-            colarAoChegar = false; copiaAdiada = copia;
+            Desistir(); copiaAdiada = copia;
         }
         finally { lendoCopia = false; }
     }
@@ -544,7 +566,7 @@ sealed class TelaSessao : Form
                 // Gerenciadores de senha marcam o que nao deve ser espalhado.
                 if (!Clipboard.ContainsText() || (Clipboard.GetDataObject()?.GetDataPresent("ExcludeClipboardContentFromMonitorProcessing") ?? false)) return;
                 var t = Clipboard.GetText();
-                if (t != "" && t != textoAtual && t.Length < 1_500_000) { textoAtual = t; if (arquivos is { Enviando: true } a) { colarAoChegar = false; a.Cancelar(); painel.Hide(); } con?.Texto(t.Replace("\r\n", "\n")); }
+                if (t != "" && t != textoAtual && t.Length < 1_500_000) { textoAtual = t; if (arquivos is { Enviando: true } a) { Desistir(); a.Cancelar(); painel.Hide(); } con?.Texto(t.Replace("\r\n", "\n")); }
                 return;
             }
             catch (ExternalException) { await Task.Delay(50); }

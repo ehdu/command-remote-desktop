@@ -26,7 +26,7 @@ cat > "$APP/Contents/Info.plist" <<'EOF'
 <key>CFBundleExecutable</key><string>CommandRemote</string>
 <key>CFBundleIconFile</key><string>AppIcon</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.0.2</string>
+<key>CFBundleShortVersionString</key><string>0.0.10</string>
 <key>CFBundleVersion</key><string>1</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>LSUIElement</key><true/>
@@ -34,7 +34,7 @@ cat > "$APP/Contents/Info.plist" <<'EOF'
 EOF
 
 clang -c -fobjc-arc -O2 -mmacosx-version-min=14.0 TelaVirtual.m -o build.noindex/TelaVirtual.o
-swiftc -O -swift-version 5 -target arm64-apple-macosx14.0 -import-objc-header TelaVirtual.h main.swift Identidade.swift Arquivos.swift Letras.swift Privacidade.swift Fundo.swift Idioma.swift Servico.swift BoasVindas.swift Imagens.swift build.noindex/TelaVirtual.o -o "$APP/Contents/MacOS/CommandRemote"
+swiftc -O -swift-version 5 -target arm64-apple-macosx14.0 -import-objc-header TelaVirtual.h main.swift Identidade.swift Arquivos.swift MenuColar.swift Letras.swift Privacidade.swift Fundo.swift Idioma.swift Servico.swift BoasVindas.swift Imagens.swift build.noindex/TelaVirtual.o -o "$APP/Contents/MacOS/CommandRemote"
 KC="$PWD/assinatura.keychain-db"
 security unlock-keychain -p "$(cat assinatura.senha)" "$KC"
 ID=$(security find-identity -p codesigning "$KC" | awk '/Command Remote Desktop Local/{print $2; exit}')

@@ -12,7 +12,7 @@
     <RootNamespace>CommandRemoteDesktop</RootNamespace>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
-    <Version>0.0.2</Version>
+    <Version>0.0.8</Version>
   </PropertyGroup>
   <ItemGroup>
     <Using Include="CommandRemoteDesktop.Idioma" Static="true" />

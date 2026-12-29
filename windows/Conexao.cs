@@ -15,8 +15,8 @@ namespace CommandRemoteDesktop;
 static class Msg
 {
     public const byte Entrar = 1, Mover = 2, Botao = 3, Roda = 4, Tecla = 5, Texto = 6, PedirChave = 7, Ping = 8, Recebido = 9;
-    public const byte ArqInicio = 10, ArqDados = 11, ArqFim = 12, ArqAck = 13, ArqPedir = 14, ArqCancelar = 15, Qualidade = 16, Letra = 17, Sair = 18, Pausar = 19;
-    public const byte Resposta = 129, Tela = 130, Quadro = 131, TextoMac = 132, Pong = 133, Cursor = 134, Som = 135, Fundo = 146;
+    public const byte ArqInicio = 10, ArqDados = 11, ArqFim = 12, ArqAck = 13, ArqPedir = 14, ArqCancelar = 15, Qualidade = 16, Letra = 17, Sair = 18, Pausar = 19, CopiaEspera = 20;
+    public const byte Resposta = 129, Tela = 130, Quadro = 131, TextoMac = 132, Pong = 133, Cursor = 134, Som = 135, Fundo = 146, ColarMenu = 147;
     public const byte ArqOferta = 140, ArqDadosMac = 141, ArqFimMac = 142, ArqAckMac = 143, ArqPronto = 144, ArqErro = 145;
 }
 
@@ -40,6 +40,7 @@ sealed class Conexao : IDisposable
     public event Action<string>? AoReceberTexto;
     public event Action<byte[]>? AoReceberFundo;
     public event Action<byte[]>? AoReceberSom;
+    public event Action? AoColarPeloMenu;
     public event Action<byte, byte[]>? AoReceberArquivo;
     public event Action<int, int, byte[]>? AoMudarCursor;
     /// Motivo, e se foi o Mac que encerrou de proposito.
@@ -132,6 +133,7 @@ sealed class Conexao : IDisposable
                     case Msg.Pong when n == 8: MedirAtraso(BinaryPrimitives.ReadInt64BigEndian(d)); break;
                     case Msg.Fundo: AoReceberFundo?.Invoke(d); break;
                     case Msg.Som: AoReceberSom?.Invoke(d); break;
+                    case Msg.ColarMenu: AoColarPeloMenu?.Invoke(); break;
                     case >= Msg.ArqOferta and <= Msg.ArqErro: AoReceberArquivo?.Invoke(cab[0], d); break;
                     case Msg.Cursor when n > 4: AoMudarCursor?.Invoke(BinaryPrimitives.ReadUInt16BigEndian(d), BinaryPrimitives.ReadUInt16BigEndian(d.AsSpan(2)), d[4..]); break;
                     case Msg.Resposta when n > 0 && d[0] == 0: Cair(Encoding.UTF8.GetString(d, 1, n - 1), true); return; // sem texto: o Mac esta reiniciando, fecha sem aviso
@@ -228,6 +230,10 @@ sealed class Conexao : IDisposable
     public void Qualidade(int mbps) { Span<byte> d = stackalloc byte[2]; P(d, 0, (ushort)mbps); Enviar(Msg.Qualidade, d); }
     /// Janela minimizada: o Mac para de mandar imagem. Um Mac com a versao antiga ignora.
     public void Pausar(bool sim) => Enviar(Msg.Pausar, [(byte)(sim ? 1 : 0)]);
+    /// Ha uma copia grande aqui, que so vai quando colarem. Um Mac com a versao antiga ignora.
+    public void AvisarCopia() => Enviar(Msg.CopiaEspera, default);
+    /// A copia nao vai mais: o Mac solta o clique que segurou no "Colar" do menu.
+    public void SoltarMenu() => Enviar(Msg.ArqCancelar, default);
     public void PedirChave() => Enviar(Msg.PedirChave, default);
     public void Recebido() => Enviar(Msg.Recebido, default);
 

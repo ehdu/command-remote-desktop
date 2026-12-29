@@ -3,7 +3,7 @@ import AppKit
 
 struct ItemArq: Codable { var nome: String; var tam: Int64; var pasta: Bool }
 /// imagem: um PNG que foi copiado como imagem, e nao como arquivo. Uma versao antiga ignora a marca e recebe o arquivo.
-struct ListaArq: Codable { var id: UInt32; var itens: [ItemArq]; var imagem: Bool? }
+struct ListaArq: Codable { var id: UInt32; var itens: [ItemArq]; var imagem: Bool?; var segue: Bool? }
 
 final class Transferencias {
     // Fila propria: abrir um arquivo pode esperar uma permissao do macOS, e a imagem e o teclado nao podem parar junto.
@@ -20,7 +20,7 @@ final class Transferencias {
     // oferecido ao Windows
     private var oferta: (lista: ListaArq, urls: [URL])?
     private var proximaOferta: UInt32 = 1
-    private var env: (id: UInt32, i: Int, h: FileHandle?, falta: Int64, voo: Int)?
+    private var env: (o: (lista: ListaArq, urls: [URL]), id: UInt32, i: Int, h: FileHandle?, falta: Int64, voo: Int)?
 
     init(enviar: @escaping (UInt8, Data) -> Void) {
         self.enviar = enviar
@@ -50,7 +50,7 @@ final class Transferencias {
         case Msg.arqPedir where d.count == 4:
             guard let o = oferta, o.lista.id == d.u32(0) else { erro(Idioma.aviso("Esses arquivos não estão mais copiados no Mac.")); return }
             try? env?.h?.close()
-            env = (o.lista.id, -1, nil, 0, 0)
+            env = (o, o.lista.id, -1, nil, 0, 0)
             bombear()
         case Msg.arqCancelar:
             try? env?.h?.close(); env = nil
@@ -154,7 +154,7 @@ final class Transferencias {
             self.fila.async {
                 guard !itens.isEmpty else { return }
                 guard itens.count <= 20000 else { self.erro(Idioma.aviso("Arquivos demais para copiar de uma vez.")); return }
-                let l = ListaArq(id: self.proximaOferta, itens: itens, imagem: imagem)
+                let l = ListaArq(id: self.proximaOferta, itens: itens, imagem: imagem, segue: true)
                 self.proximaOferta += 1
                 self.oferta = (l, caminhos)
                 if let j = try? JSONEncoder().encode(l) { self.enviar(Msg.arqOferta, j) }
@@ -164,7 +164,8 @@ final class Transferencias {
 
     private func bombear() {
         do {
-            while var e = env, let o = oferta, e.voo < 8 {
+            while var e = env, e.voo < 8 {
+                let o = e.o // a copia que pediram, mesmo que ja tenham copiado outra coisa
                 while e.falta == 0 {
                     try e.h?.close(); e.h = nil
                     e.i += 1
