@@ -758,12 +758,7 @@ final class Servidor {
     }
 
     func iniciar() {
-        CGDisplayRegisterReconfigurationCallback({ _, _, eu in
-            Unmanaged<Servidor>.fromOpaque(eu!).takeUnretainedValue().telasMudaram()
-        }, Unmanaged.passUnretained(self).toOpaque())
-        if let d = Fundo.papelDeParede() { fila.async { if self.fundo == nil { self.fundo = d } } }
-        lerLayout()
-        DistributedNotificationCenter.default().addObserver(forName: NSNotification.Name(kTISNotifySelectedKeyboardInputSourceChanged as String), object: nil, queue: .main) { [weak self] _ in self?.lerLayout() }
+        // A porta primeiro: nada do que vem depois pode atrasar ou impedir o acesso.
         fila.async { [self] in
             video.podeEnviar = { [unowned self] in
                 guard cliente != nil, !pausado else { return false }
@@ -833,6 +828,12 @@ final class Servidor {
             aCada(0.4) { [unowned self] in verTextoCopiado() }
             aCada(1) { [unowned self] in manterApagado(); conferirMesa() }
         }
+        CGDisplayRegisterReconfigurationCallback({ _, _, eu in
+            Unmanaged<Servidor>.fromOpaque(eu!).takeUnretainedValue().telasMudaram()
+        }, Unmanaged.passUnretained(self).toOpaque())
+        lerLayout()
+        DistributedNotificationCenter.default().addObserver(forName: NSNotification.Name(kTISNotifySelectedKeyboardInputSourceChanged as String), object: nil, queue: .main) { [weak self] _ in self?.lerLayout() }
+        Fundo.papelDeParede { [self] d in fila.async { if self.fundo == nil { self.fundo = d } } }
     }
 
     /// Atende em todas as redes deste Mac, sempre com TLS e com a identidade dele. Quem pode falar com ele, `receber` decide.
@@ -1590,9 +1591,13 @@ if CommandLine.arguments.contains("letras") {
     if texto != senha || tipos.contains(.flagsChanged) { ruins += 1; print("ERRO bloqueada [\(texto)]") }
     e.teclaDoWindows(36, true); e.teclaDoWindows(36, false)
     texto = ""; tipos = []
-    e.desbloquear(.main) { true }
+    /// Espera acontecer, e nao um tempo fixo: numa maquina lenta o fixo acaba antes.
+    func esperar(_ s: Double, _ ate: () -> Bool) { let fim = Date() + s; while !ate() && Date() < fim { RunLoop.main.run(until: Date() + 0.05) } }
+    var acabou = false
+    e.desbloquear(.main, { true }) { acabou = true }
     e.letra(44, [120]) // o que a pessoa digitar no meio nao pode se misturar
-    RunLoop.main.run(until: Date() + 8)
+    esperar(60) { acabou }
+    if !acabou { ruins += 1; print("ERRO automatico nao acabou") }
     let veio = texto.filter({ $0 != "\u{7F}" }), apagou = texto.components(separatedBy: "\r").dropFirst().first?.prefix(while: { $0 == "\u{7F}" }).count ?? 0
     if veio != senha + "\r" + senha + "\r" || apagou <= senha.utf16.count || tipos.contains(.flagsChanged) { ruins += 1; print("ERRO automatico \(texto.debugDescription)") }
     // Destravou na primeira: nao pode digitar de novo na mesa aberta.
@@ -1601,7 +1606,8 @@ if CommandLine.arguments.contains("letras") {
     e.desvio = { c in anterior(c); if c.type == .keyDown, c.getIntegerValueField(.keyboardEventKeycode) == 36 { enters += 1; DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { e.bloqueada = { false } } } }
     let t0 = Date(); var levou = 0.0
     e.desbloquear(.main, { true }) { fins += 1; levou = Date().timeIntervalSince(t0) }
-    RunLoop.main.run(until: Date() + 4)
+    esperar(30) { fins > 0 }
+    RunLoop.main.run(until: Date() + 1) // e nada mais pode vir depois
     if enters != 1 || fins != 1 || texto.filter({ $0 != "\u{7F}" }) != senha + "\r" { ruins += 1; print("ERRO rapido enters=\(enters) fins=\(fins)") }
     print("rapido: \(Int(levou * 1000))ms")
     print("bloqueada testada, erros: \(ruins)")

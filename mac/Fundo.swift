@@ -19,8 +19,12 @@ enum Fundo {
     }
 
     /// O papel de parede, para quando ainda nao ha imagem da mesa (o app acabou de abrir).
-    static func papelDeParede() -> Data? {
-        guard let t = NSScreen.main, let u = NSWorkspace.shared.desktopImageURL(for: t), let i = CIImage(contentsOf: u) else { return nil }
-        return desfocar(i)
+    /// Fora da thread principal: abrir e desfocar a imagem depende da placa de video, e e so um enfeite.
+    static func papelDeParede(_ pronto: @escaping (Data) -> Void) {
+        #if TESTE
+        if ProcessInfo.processInfo.environment["FUNDO_TRAVADO"] != nil { log("fundo travado de proposito"); while true { sleep(1) } }
+        #endif
+        guard let t = NSScreen.main, let u = NSWorkspace.shared.desktopImageURL(for: t) else { return }
+        DispatchQueue.global(qos: .utility).async { if let i = CIImage(contentsOf: u), let d = desfocar(i) { pronto(d) } }
     }
 }

@@ -1,6 +1,6 @@
 # Conversa com a copia de teste do app como o Windows faria, e confere que o Mac e bloqueado quando ele fecha ou cai.
 # Na copia de teste o bloqueio so escreve BLOQUEARIA no registro. Chamado por testar.sh.
-import json, signal, socket, ssl, struct, subprocess, sys, tempfile, time
+import json, os, signal, socket, ssl, struct, subprocess, sys, tempfile, time
 
 ruins = 0
 def confere(nome, ok):
@@ -10,10 +10,11 @@ def confere(nome, ok):
     if not ok: print("--- registro\n" + a.texto() + "---")
 
 class App:
-    def __init__(self):
+    def __init__(self, **ambiente):
         self.reg = tempfile.NamedTemporaryFile(delete=False)
-        self.p = subprocess.Popen([sys.argv[1]], stderr=self.reg)
-        self.esperar("escutando em")
+        self.p = subprocess.Popen([sys.argv[1]], stderr=self.reg, env={**os.environ, **ambiente})
+        self.abriu = self.esperar("escutando em")
+        if not self.abriu: self.onde_parou()
     def texto(self): return open(self.reg.name, encoding="utf-8", errors="replace").read()
     def esperar(self, t, s=20):
         fim = time.time() + s
@@ -21,8 +22,17 @@ class App:
             if t in self.texto(): return True
             time.sleep(0.05)
         return False
+    def onde_parou(self):
+        print("--- travou; o que cada thread fazia")
+        for c in (["ps", "-o", "pid,stat,wchan,etime", "-p", str(self.p.pid)], ["sample", str(self.p.pid), "1", "-mayDie"]):
+            try: print(subprocess.run(c, capture_output=True, text=True, timeout=20).stdout[:9000])
+            except subprocess.TimeoutExpired: print(c[0], "nao respondeu")
     def matar(self, sinal):
-        self.p.send_signal(sinal); self.p.wait(10); time.sleep(0.2)
+        self.p.send_signal(sinal)
+        try: self.p.wait(10)
+        except subprocess.TimeoutExpired:
+            self.onde_parou(); self.p.kill(); confere("o app fecha quando pedem", False)
+        time.sleep(0.2)
         return self.texto()
 
 def entrar(**mais):
@@ -55,8 +65,18 @@ s = entrar(bloquear="1"); t, d = ler(s); confere("Windows antigo, sem versao, ai
 a.esperar("conectado:", 3) # cai logo no comeco, com a tela ainda sendo preparada
 r = a.matar(signal.SIGKILL); confere("na queda nada bloqueia na hora", "BLOQUEARIA" not in r)
 a = App()
-r = a.texto(); confere("ao reabrir, bloqueia antes de atender", "BLOQUEARIA" in r and r.index("mac bloqueado: sim") < r.index("escutando em"))
+r = a.texto(); confere("ao reabrir, bloqueia antes de atender", "BLOQUEARIA" in r and 0 <= r.find("mac bloqueado: sim") < r.find("escutando em"))
 r = a.matar(signal.SIGTERM); confere("e uma vez so", r.count("BLOQUEARIA") == 1)
+
+a = App(); abriram = 0
+for _ in range(5):
+    s = entrar(bloquear="1"); ler(s); a.esperar("conectado:", 3); a.matar(signal.SIGKILL)
+    a = App(); abriram += a.abriu
+confere("cinco quedas seguidas, e sempre volta a atender", abriram == 5)
+a.matar(signal.SIGTERM)
+
+a = App(FUNDO_TRAVADO="1"); confere("papel de parede travado nao impede de atender", a.esperar("fundo travado", 3) and a.abriu)
+a.matar(signal.SIGKILL)
 
 a = App()
 s = entrar(bloquear="0"); ler(s); time.sleep(0.5)
