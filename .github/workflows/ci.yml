@@ -18,7 +18,7 @@ jobs:
         run: dotnet test testes -c Release --filter "precisa!=placa"
       - name: Gerar o .exe
         run: ./windows/publicar.ps1 -Saida saida
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: windows
           path: saida
