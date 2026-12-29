@@ -4,7 +4,7 @@ using CommandRemoteDesktop;
 
 public class CodigoTestes
 {
-    /// O mesmo valor esta nos testes do Mac (mac/main.swift, "unidades"): os dois lados tem de mostrar o mesmo codigo.
+    /// O mesmo valor esta nos testes do Mac (mac/Testes.swift, "unidades"): os dois lados tem de mostrar o mesmo codigo.
     [Fact] public void IgualAoDoMac() => Assert.Equal("RBW3-FHWH-299Y-NJC3", TelaCodigo.Codigo(Convert.ToHexString(SHA256.HashData("abc"u8))));
 
     [Theory]
