@@ -70,6 +70,9 @@ The project does not pay for Apple's and Microsoft's signatures, so both systems
 1. Open the `.pkg`. macOS says it could not verify the file: close the warning.
 2. Go to **System Settings → Privacy & Security**, scroll to the end and click **Open Anyway**.
 3. Follow the installer. At the end the app opens and takes you to the permissions.
+4. If macOS asks whether the app can use a key in your keychain, type your Mac password and click **Always Allow**, not **Allow**.
+
+**When updating**, end the remote connection and sit at the Mac: that question can come back with each version, and nobody can connect until it is answered.
 
 **On Windows:**
 1. Open the `.exe`. If "Windows protected your PC" appears, click **More info → Run anyway**.
@@ -100,11 +103,11 @@ Command Remote Desktop opens and takes you to each permission, in **System Setti
 1. **Screen & System Audio Recording**, to show the screen and play the sound
 2. **Accessibility**, to use the mouse and keyboard
 
-If macOS asks to quit and reopen the app, accept.
+If macOS asks to quit and reopen the app, accept. If it asks whether the app can use a key in your keychain, click **Always Allow**; this can come back with each update, so update while sitting at the Mac.
 
 Keep the cloned folder: the app writes its log there and updates are built from it. The installer creates a local certificate in that folder, so macOS keeps the permissions when you update.
 
-**Prefer an installer?** Run `bash empacotar.sh` instead of `instalar.sh`. It creates `build.noindex/Command Remote Desktop.pkg`, which puts the app in Applications and opens the same screens. The package does not have Apple's paid signature: the first time, allow it in **Privacy & Security**. Install it in front of the Mac: if the signature changes, macOS asks for the permissions again.
+**Prefer an installer?** Run `bash empacotar.sh` instead of `instalar.sh`. It creates `build.noindex/Command Remote Desktop.pkg`, which puts the app in Applications and opens the same screens. The package does not have Apple's paid signature: the first time, allow it in **Privacy & Security**. Install it in front of the Mac; while someone is connected remotely, the installer does not continue.
 
 ### 2. On Windows
 
@@ -171,6 +174,7 @@ With the app pinned to the taskbar, right-click it to see your recent Macs. One 
 | "The Mac did not answer" | Check that both are on the same network, or on Tailscale, and that Command Remote Desktop is in the Mac's menu bar |
 | You see the screen but the mouse does nothing | Allow Command Remote Desktop in Accessibility |
 | Asked for Screen Recording | Allow it, then quit and reopen Command Remote Desktop |
+| After updating or restarting the app, the Mac does not answer | See whether a keychain question is open on the Mac's screen and click **Always Allow** |
 | "Too many attempts" | That was five wrong passwords: wait five minutes |
 | "Not the Mac you know" | The address now belongs to another computer, or the Mac was reinstalled. Only in the second case, remove the computer under **Advanced** and check the code again |
 | Something else | Logs: `mac/registro.txt` on the Mac (with the installer, `~/Library/Logs/Command Remote Desktop.log`), `%LOCALAPPDATA%\CommandRemoteDesktop` on Windows |

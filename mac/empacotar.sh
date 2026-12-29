@@ -9,8 +9,6 @@ APP="build.noindex/Command Remote Desktop.app"; P=build.noindex/pacote; V=$(plut
 rm -rf "$P"; mkdir -p "$P/raiz" "$P/scripts"
 ditto "$APP" "$P/raiz/Command Remote Desktop.app"
 cp pacote/preinstall pacote/postinstall "$P/scripts/"; chmod 755 "$P/scripts/"*
-codesign -d -r- "$APP" 2>/dev/null | sed -n 's/^designated => //p' > "$P/scripts/assinatura.txt"
-[ -s "$P/scripts/assinatura.txt" ]
 # Sem isto o instalador poria o app em cima de outra copia, em vez de na pasta Aplicativos.
 pkgbuild --analyze --root "$P/raiz" "$P/partes.plist" >/dev/null
 plutil -replace 0.BundleIsRelocatable -bool false "$P/partes.plist"
@@ -19,6 +17,7 @@ cat > "$P/distribuicao.xml" <<X
 <?xml version="1.0" encoding="utf-8"?>
 <installer-gui-script minSpecVersion="2">
   <title>Command Remote Desktop</title>
+  <welcome file="inicio.html" mime-type="text/html"/>
   <options customize="never" require-scripts="false" hostArchitectures="arm64"/>
   <domains enable_localSystem="true" enable_anywhere="false" enable_currentUserHome="false"/>
   <volume-check><allowed-os-versions><os-version min="14.0"/></allowed-os-versions></volume-check>
@@ -27,6 +26,6 @@ cat > "$P/distribuicao.xml" <<X
   <pkg-ref id="local.command-remote-desktop.pkg" version="$V">app.pkg</pkg-ref>
 </installer-gui-script>
 X
-productbuild --distribution "$P/distribuicao.xml" --package-path "$P" "build.noindex/Command Remote Desktop.pkg" >/dev/null
+productbuild --distribution "$P/distribuicao.xml" --package-path "$P" --resources pacote/telas "build.noindex/Command Remote Desktop.pkg" >/dev/null
 rm -rf "$P"
 echo "PRONTO: $PWD/build.noindex/Command Remote Desktop.pkg ($V)"

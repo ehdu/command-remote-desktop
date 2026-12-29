@@ -70,6 +70,9 @@ O projeto não paga pelas assinaturas da Apple e da Microsoft, por isso os dois 
 1. Abra o `.pkg`. O macOS diz que não conseguiu verificar o arquivo: feche o aviso.
 2. Vá em **Ajustes do Sistema → Privacidade e Segurança**, desça até o fim e clique em **Abrir Mesmo Assim**.
 3. Siga o instalador. No fim o app abre e leva você às permissões.
+4. Se o macOS perguntar se o app pode usar uma chave do chaveiro, digite a senha do Mac e clique em **Permitir Sempre**, e não em **Permitir**.
+
+**Ao atualizar**, encerre a conexão remota e fique na frente do Mac: essa pergunta pode voltar a cada versão, e ninguém se conecta até ela ser respondida.
 
 **No Windows:**
 1. Abra o `.exe`. Se aparecer "O Windows protegeu o computador", clique em **Mais informações → Executar assim mesmo**.
@@ -100,11 +103,11 @@ O Command Remote Desktop abre e leva você a cada permissão, em **Ajustes do Si
 1. **Gravação de Tela e do Áudio do Sistema**, para mostrar a tela e tocar o som
 2. **Acessibilidade**, para usar o mouse e o teclado
 
-Se o macOS pedir para encerrar e reabrir o app, aceite.
+Se o macOS pedir para encerrar e reabrir o app, aceite. Se perguntar se o app pode usar uma chave do chaveiro, clique em **Permitir Sempre**; isso pode voltar a cada atualização, então atualize na frente do Mac.
 
 Não apague a pasta clonada: o app grava o registro nela, e as atualizações saem dela. O instalador cria ali um certificado local, para o macOS manter as permissões quando você atualizar.
 
-**Prefere um instalador?** Rode `bash empacotar.sh` no lugar de `instalar.sh`. Ele gera `build.noindex/Command Remote Desktop.pkg`, que põe o app em Aplicativos e abre as mesmas telas. O pacote não tem a assinatura paga da Apple: na primeira vez, libere em **Privacidade e Segurança**. Instale na frente do Mac: se a assinatura mudar, o macOS pede as permissões de novo.
+**Prefere um instalador?** Rode `bash empacotar.sh` no lugar de `instalar.sh`. Ele gera `build.noindex/Command Remote Desktop.pkg`, que põe o app em Aplicativos e abre as mesmas telas. O pacote não tem a assinatura paga da Apple: na primeira vez, libere em **Privacidade e Segurança**. Instale na frente do Mac; com alguém conectado à distância, o instalador não continua.
 
 ### 2. No Windows
 
@@ -171,6 +174,7 @@ Com o app fixado na barra de tarefas, clique nele com o botão direito para ver 
 | "O Mac não respondeu" | Veja se os dois estão na mesma rede, ou no Tailscale, e se o Command Remote Desktop aparece na barra de menus do Mac |
 | A tela aparece, mas o mouse não age | Libere o Command Remote Desktop em Acessibilidade |
 | Ele pede a Gravação de Tela | Libere, feche e abra o Command Remote Desktop |
+| Depois de atualizar ou reiniciar o app, o Mac não responde | Veja se há uma pergunta do chaveiro na tela do Mac e clique em **Permitir Sempre** |
 | "Muitas tentativas" | Foram cinco senhas erradas: espere cinco minutos |
 | "Não é o Mac que você conhece" | O endereço agora é de outro computador, ou o Mac foi reinstalado. Só no segundo caso, remova o computador em **Avançado** e confira o código de novo |
 | Outra coisa | Registros: `mac/registro.txt` no Mac (com o instalador, `~/Library/Logs/Command Remote Desktop.log`) e `%LOCALAPPDATA%\CommandRemoteDesktop` no Windows |
