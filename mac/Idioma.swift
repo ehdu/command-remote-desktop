@@ -83,7 +83,6 @@ enum Idioma {
         "Há alguém conectado. Para voltar a conectar, será preciso abrir o app neste Mac.": ("Someone is connected. To connect again, the app will have to be opened on this Mac.", "Hay alguien conectado. Para volver a conectar, habrá que abrir la app en este Mac."),
         "Cancelar": ("Cancel", "Cancelar"),
         "Sair": ("Quit", "Salir"),
-        "Sair do Command Remote Desktop": ("Quit Command Remote Desktop", "Salir de Command Remote Desktop"),
         "Sem acesso à tela:": ("No access to the screen:", "Sin acceso a la pantalla:"),
         "nenhum monitor encontrado": ("no display found", "no se encontró ningún monitor"),
         "Não foi possível iniciar a compressão de vídeo": ("Could not start video compression", "No se pudo iniciar la compresión de vídeo"),

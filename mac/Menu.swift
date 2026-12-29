@@ -35,7 +35,7 @@ final class MenuDoMac: NSObject, NSMenuDelegate {
         por(NSMenuItem(title: Idioma.menu("Configurar este Mac..."), action: #selector(configurar), keyEquivalent: ""), "gearshape")
         por(dock, "dock.rectangle"); menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: Idioma.menu("Versão") + " " + VERSAO_DO_APP, action: nil, keyEquivalent: ""))
-        por(NSMenuItem(title: Idioma.menu("Sair do Command Remote Desktop"), action: #selector(sair), keyEquivalent: ""), "power")
+        por(NSMenuItem(title: Idioma.menu("Sair"), action: #selector(sair), keyEquivalent: ""), "power")
         atualizar()
     }
     private func por(_ i: NSMenuItem, _ simbolo: String?) {
