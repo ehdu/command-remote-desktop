@@ -23,7 +23,7 @@ static class Program
 
 static class Registro
 {
-    public static readonly string Pasta = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CommandRemoteDesktop");
+    public static string Pasta { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CommandRemoteDesktop");
     static readonly Lock trava = new();
     public static void Escrever(string t)
     {

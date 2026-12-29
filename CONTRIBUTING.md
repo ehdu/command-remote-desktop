@@ -17,3 +17,9 @@
 | `mac/` | Mac app (Swift, Objective-C) |
 | `windows/` | Windows app (C#, WinForms, Direct3D 11) |
 | `docs/` | Images / Imagens |
+
+## Tests, version and protocol / Testes, versão e protocolo
+
+**English.** Windows: `dotnet test testes`. Mac: `bash mac/testar.sh` (it builds a separate test copy that accepts any password and listens only on that Mac; never distribute it). The version lives only in `VERSAO`. When a message between the two sides changes format, raise `Atual`/`atual` in `Protocolo`, in `windows/Conexao.cs` and `mac/main.swift`; new messages the other side can ignore do not need it.
+
+**Português.** Windows: `dotnet test testes`. Mac: `bash mac/testar.sh` (compila uma cópia de teste separada, que aceita qualquer senha e só atende naquele Mac; nunca a distribua). A versão fica só em `VERSAO`. Quando uma mensagem entre os dois lados mudar de formato, aumente `Atual`/`atual` em `Protocolo`, em `windows/Conexao.cs` e `mac/main.swift`; mensagens novas que o outro lado pode ignorar não precisam disso.

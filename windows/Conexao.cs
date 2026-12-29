@@ -16,8 +16,27 @@ static class Msg
 {
     public const byte Entrar = 1, Mover = 2, Botao = 3, Roda = 4, Tecla = 5, Texto = 6, PedirChave = 7, Ping = 8, Recebido = 9;
     public const byte ArqInicio = 10, ArqDados = 11, ArqFim = 12, ArqAck = 13, ArqPedir = 14, ArqCancelar = 15, Qualidade = 16, Letra = 17, Sair = 18, Pausar = 19, CopiaEspera = 20;
-    public const byte Resposta = 129, Tela = 130, Quadro = 131, TextoMac = 132, Pong = 133, Cursor = 134, Som = 135, Fundo = 146, ColarMenu = 147;
+    public const byte Resposta = 129, Tela = 130, Quadro = 131, TextoMac = 132, Pong = 133, Cursor = 134, Som = 135, Fundo = 146, ColarMenu = 147, Versao = 148;
     public const byte ArqOferta = 140, ArqDadosMac = 141, ArqFimMac = 142, ArqAckMac = 143, ArqPronto = 144, ArqErro = 145;
+}
+
+/// Numero da conversa entre os dois lados. Quem nao diz o seu e de antes de ele existir: vale 1.
+/// Mensagem nova que o outro lado pode ignorar nao muda nada aqui; mudanca de formato aumenta `Atual`; `Minimo` so sobe quando a versao antiga nao da mais para atender.
+static class Protocolo
+{
+    public const int Atual = 2, Minimo = 1;
+    public static readonly string Versao = typeof(Protocolo).Assembly.GetName().Version?.ToString(3) ?? "";
+
+    /// O que o Mac disse de si: {"protocolo":"2","versao":"0.1.0"}.
+    public static (int Numero, string Versao) Ler(byte[] d)
+    {
+        try
+        {
+            var j = JsonSerializer.Deserialize<Dictionary<string, string>>(d);
+            return (int.TryParse(j?.GetValueOrDefault("protocolo"), out var n) ? n : 1, j?.GetValueOrDefault("versao") ?? "");
+        }
+        catch (JsonException) { return (1, ""); }
+    }
 }
 
 /// O Mac respondeu e nao aceitou: nao adianta tentar de novo.
@@ -34,6 +53,8 @@ sealed class Conexao : IDisposable
     Stream rede = null!;
     int fechada;
     long ultimoSinal = Environment.TickCount64;
+    /// Vem logo depois do login, antes da primeira tela. Um Mac antigo nao manda.
+    public int ProtocoloDoMac { get; private set; } = 1;
 
     public event Action<int, int>? AoMudarTela;
     public event Action<byte[]>? AoReceberQuadro;
@@ -66,7 +87,7 @@ sealed class Conexao : IDisposable
                 RemoteCertificateValidationCallback = (_, c, _, _) => { veio = c == null ? "" : Convert.ToHexString(SHA256.HashData(c.GetRawCertData())); return veio != "" && (identidade == "" || veio == identidade); },
             }, limite.Token);
             if (identidade == "") throw new MacNovo(veio);
-            var login = JsonSerializer.SerializeToUtf8Bytes(new Dictionary<string, string> { ["usuario"] = usuario, ["senha"] = senha, ["maxMbps"] = (maxMbps > 0 ? maxMbps : Rede.Inicial).ToString(), ["som"] = som ? "1" : "0", ["tela"] = tela, ["idioma"] = Idioma.Atual, ["bloquear"] = bloquear ? "1" : "0", ["apagar"] = apagar ? "1" : "0", ["copiar"] = copiar ? "1" : "0" });
+            var login = JsonSerializer.SerializeToUtf8Bytes(new Dictionary<string, string> { ["usuario"] = usuario, ["senha"] = senha, ["maxMbps"] = (maxMbps > 0 ? maxMbps : Rede.Inicial).ToString(), ["som"] = som ? "1" : "0", ["tela"] = tela, ["idioma"] = Idioma.Atual, ["bloquear"] = bloquear ? "1" : "0", ["apagar"] = apagar ? "1" : "0", ["copiar"] = copiar ? "1" : "0", ["protocolo"] = Protocolo.Atual.ToString(), ["versao"] = Protocolo.Versao });
             await rede.WriteAsync(Pacote(Msg.Entrar, login), limite.Token);
             var cab = new byte[5];
             await rede.ReadExactlyAsync(cab, limite.Token);
@@ -125,6 +146,11 @@ sealed class Conexao : IDisposable
                 Interlocked.Exchange(ref ultimoSinal, Environment.TickCount64);
                 switch (cab[0])
                 {
+                    case Msg.Versao:
+                        (ProtocoloDoMac, var versao) = Protocolo.Ler(d);
+                        Registro.Escrever($"mac: versao {versao} protocolo {ProtocoloDoMac}");
+                        break;
+                    case Msg.Tela when ProtocoloDoMac < Protocolo.Minimo: Cair(T("O app do Mac é antigo demais para este computador. Atualize-o."), true); return;
                     case Msg.Tela when n == 8:
                         AoMudarTela?.Invoke(BinaryPrimitives.ReadInt32BigEndian(d), BinaryPrimitives.ReadInt32BigEndian(d.AsSpan(4)));
                         break;

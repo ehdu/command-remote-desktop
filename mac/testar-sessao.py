@@ -1,0 +1,68 @@
+# Conversa com a copia de teste do app como o Windows faria, e confere que o Mac e bloqueado quando ele fecha ou cai.
+# Na copia de teste o bloqueio so escreve BLOQUEARIA no registro. Chamado por testar.sh.
+import json, os, signal, socket, ssl, struct, subprocess, sys, tempfile, time
+
+ruins = 0
+def confere(nome, ok):
+    global ruins
+    print("ok  " if ok else "ERRO", nome)
+    ruins += not ok
+
+class App:
+    def __init__(self):
+        self.reg = tempfile.NamedTemporaryFile(delete=False)
+        self.p = subprocess.Popen([sys.argv[1]], stderr=self.reg)
+        self.esperar("escutando em")
+    def texto(self): return open(self.reg.name, encoding="utf-8", errors="replace").read()
+    def esperar(self, t, s=20):
+        fim = time.time() + s
+        while time.time() < fim:
+            if t in self.texto(): return True
+            time.sleep(0.05)
+        return False
+    def matar(self, sinal):
+        self.p.send_signal(sinal); self.p.wait(10); time.sleep(0.2)
+        return self.texto()
+
+def entrar(**mais):
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT); ctx.check_hostname = False; ctx.verify_mode = ssl.CERT_NONE
+    s = ctx.wrap_socket(socket.create_connection(("127.0.0.1", 25251), 5))
+    d = json.dumps({"usuario": "teste", "senha": "x", "som": "0", "tela": "", "idioma": "pt", **mais}).encode()
+    s.sendall(struct.pack(">BI", 1, len(d)) + d)
+    return s
+
+def ler(s):
+    def n(q):
+        b = b""
+        while len(b) < q:
+            p = s.recv(q - len(b))
+            if not p: raise EOFError
+            b += p
+        return b
+    t, q = struct.unpack(">BI", n(5))
+    return t, n(q)
+
+a = App()
+s = entrar(bloquear="1", protocolo="2", versao="9.9.9")
+t, d = ler(s); confere("login aceito", t == 129 and d[:1] == b"\x01")
+t, d = ler(s); confere("versao vem logo depois da resposta", t == 148 and json.loads(d)["protocolo"] == "2")
+confere("versao do Windows no registro", a.esperar("versao 9.9.9 protocolo 2", 3))
+r = a.matar(signal.SIGTERM); confere("fechar com alguem conectado bloqueia", "BLOQUEARIA" in r and "ao fechar o app: sim" in r)
+
+a = App()
+s = entrar(bloquear="1"); t, d = ler(s); confere("Windows antigo, sem versao, ainda entra", t == 129 and d[:1] == b"\x01")
+a.esperar("conectado:", 3); time.sleep(0.5)
+r = a.matar(signal.SIGKILL); confere("na queda nada bloqueia na hora", "BLOQUEARIA" not in r)
+a = App()
+r = a.texto(); confere("ao reabrir, bloqueia antes de atender", "BLOQUEARIA" in r and r.index("mac bloqueado: sim") < r.index("escutando em"))
+r = a.matar(signal.SIGTERM); confere("e uma vez so", r.count("BLOQUEARIA") == 1)
+
+a = App()
+s = entrar(bloquear="0"); ler(s); time.sleep(0.5)
+r = a.matar(signal.SIGTERM); confere("quem nao pediu nao e bloqueado", "BLOQUEARIA" not in r)
+
+a = App()
+s = entrar(protocolo="0"); t, d = ler(s); confere("versao antiga demais e recusada com motivo", t == 129 and d[:1] == b"\x00" and "Atualize" in d.decode())
+a.matar(signal.SIGTERM)
+print("sessao testada, erros:", ruins)
+sys.exit(ruins != 0)

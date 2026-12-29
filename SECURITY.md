@@ -17,7 +17,9 @@
 - The first connection is the moment that depends on you: do not accept a code you did not see on the Mac.
 - The black monitor does not disable the Mac's keyboard and mouse. Someone sitting there can still type.
 - While you are disconnected, the Mac keeps a small, heavily blurred picture of your desktop in memory, shown while the next connection opens. It is sent only after the password is accepted.
-- The virtual display and the immediate lock use private macOS APIs.
+- If you asked to lock the Mac on disconnect, it is also locked when the Mac app quits during a session. If the app crashes, the screen stays open until macOS reopens the app, normally within seconds, and the app then locks it.
+- The virtual display, the immediate lock and the loading of the Mac's identity use private or undocumented macOS functions.
+- The project does not pay for Apple's or Microsoft's signatures. Download only from this repository's Releases page and compare the SHA-256.
 
 **Found a problem?** Please do not open a public issue. Use **Security → Report a vulnerability** in this repository.
 
@@ -38,6 +40,8 @@
 - A primeira conexão é o momento que depende de você: não aceite um código que não viu no Mac.
 - O monitor preto não desliga o teclado e o mouse do Mac. Quem estiver lá ainda pode digitar.
 - Enquanto você está desconectado, o Mac guarda na memória uma imagem pequena e bem desfocada da sua mesa, que aparece enquanto a próxima conexão abre. Ela só é enviada depois que a senha é aceita.
-- A tela virtual e o bloqueio imediato usam APIs privadas do macOS.
+- Se você pediu para bloquear o Mac ao desconectar, ele também é bloqueado quando o app do Mac é fechado no meio de uma sessão. Se o app cair, a tela fica aberta até o macOS reabri-lo, normalmente em segundos, e aí ele bloqueia.
+- A tela virtual, o bloqueio imediato e a abertura da identidade do Mac usam funções privadas ou não documentadas do macOS.
+- O projeto não paga pelas assinaturas da Apple e da Microsoft. Baixe só da página de Releases deste repositório e compare o SHA-256.
 
 **Achou um problema?** Por favor, não abra uma issue pública. Use **Security → Report a vulnerability** neste repositório.

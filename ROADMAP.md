@@ -5,13 +5,12 @@
 An order of intent, not a promise of dates. Have an opinion? Open an issue.
 
 ## Next
-- [ ] Ready-made downloads for Windows and Mac, built by GitHub Actions
-- [ ] **Two displays**, each on its own monitor or in its own window
+- [ ] First ready-made downloads: the `.exe` and the `.pkg`, each with its SHA-256
 - [ ] Resolution that follows the window when you resize it
+- [ ] **Two displays**, each on its own monitor or in its own window
 
 ## Later
-- [ ] Mac installer signed and notarized by Apple
-- [ ] Signed Windows app, with automatic updates
+- [ ] Compressed sound, to use less data
 - [ ] Drag files into the window
 - [ ] Better behaviour on weak mobile networks
 - [ ] Two people on the same Mac, each in their own account (needs research: macOS may not allow capture and input in a background session)
@@ -19,8 +18,14 @@ An order of intent, not a promise of dates. Have an opinion? Open an issue.
 - [ ] Wake a sleeping Mac
 - [ ] Intel Macs
 - [ ] More languages
+- [ ] Signed Windows app, through a free programme for open source
+- [ ] Mac installer signed and notarized by Apple, when the project can pay for it
+- [ ] Automatic updates, after the signatures
 
 ## Done
+- [x] The Mac is locked even if its app quits or crashes during a session
+- [x] The list of Macs survives a damaged file, and video comes back after the graphics card resets
+- [x] Automatic tests on both sides, a single version number and a warning when one side is too old
 - [x] Encrypted connection, with the Mac's identity checked before the password
 - [x] English, Portuguese and Spanish interface, following the system language
 - [x] Windows 11 look, with light and dark themes

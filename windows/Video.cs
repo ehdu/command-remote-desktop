@@ -24,6 +24,10 @@ sealed class Video : IDisposable
     public Action<string>? AoFalhar;
     public int Mostrados;
     public int Descomprimidos;
+    public int Preparos;               // quantas vezes a placa de video foi preparada
+    volatile bool simularPerda;
+    /// So para o teste: como se a placa tivesse sido reiniciada.
+    public void SimularPerda() => simularPerda = true;
 
     ID3D11Device dev = null!;
     ID3D11DeviceContext ctx = null!;
@@ -70,21 +74,23 @@ sealed class Video : IDisposable
     {
         try
         {
+            MediaFactory.MFStartup(true).CheckError();
             Preparar();
             int falhas = 0;
             while (!sair)
             {
-                if (!fila.TryTake(out var d, 30))
-                {
-                    if (ultimo != null && (trocaL != janelaL || trocaA != janelaA)) Desenhar();
-                    continue;
-                }
-                AoConsumir?.Invoke();
-                var t0 = System.Diagnostics.Stopwatch.GetTimestamp();
-                bool chave = d[0] == 1;
-                if (esperarChave && !chave) continue;
                 try
                 {
+                    if (simularPerda) { simularPerda = false; throw new PlacaPerdida(); }
+                    if (!fila.TryTake(out var d, 30))
+                    {
+                        if (ultimo != null && (trocaL != janelaL || trocaA != janelaA)) Desenhar();
+                        continue;
+                    }
+                    AoConsumir?.Invoke();
+                    var t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+                    bool chave = d[0] == 1;
+                    if (esperarChave && !chave) continue;
                     if (mft == null || mftL != largura || mftA != altura) CriarDecodificador();
                     // Quadros que chegam em dupla aparecem um em cada atualizacao do monitor, em vez de um deles sumir.
                     // Se a fila nao zera sozinha, pula um de vez em quando para o atraso nao se acumular.
@@ -102,14 +108,34 @@ sealed class Video : IDisposable
                 catch (Exception e) when (++falhas < 5)
                 {
                     Registro.Escrever("video: " + e.Message);
-                    mft?.Dispose(); mft = null;
+                    // Driver atualizado ou travado, ou troca de placa: o dispositivo inteiro morre, e um decodificador novo nele tambem falharia.
+                    if (e is PlacaPerdida || dev.DeviceRemovedReason.Failure || falhas >= 3) Refazer();
+                    else { mft?.Dispose(); mft = null; }
                     esperarChave = true;
                     AoPerder?.Invoke();
                 }
             }
         }
-        catch (Exception e) { Registro.Escrever("video parou: " + e); if (!sair) AoFalhar?.Invoke("Falha no vídeo: " + e.Message); }
+        catch (Exception e) { Registro.Escrever("video parou: " + e); if (!sair) AoFalhar?.Invoke(T("Falha no vídeo:") + " " + e.Message); }
         finally { Soltar(); }
+    }
+
+    sealed class PlacaPerdida : Exception;
+
+    /// Recria tudo na placa. Enquanto o driver volta, ela pode recusar por alguns segundos.
+    void Refazer()
+    {
+        for (int vez = 0; !sair; vez++)
+        {
+            Soltar();
+            try { Preparar(); Registro.Escrever($"placa refeita na tentativa {vez + 1}"); return; }
+            catch (Exception e) when (vez < 20)
+            {
+                Registro.Escrever("placa ainda nao voltou: " + e.Message);
+                // Os quadros continuam chegando e ja nao servem: sem confirma-los, o Mac acharia que a rede travou.
+                for (long ate = Environment.TickCount64 + 500; !sair && Environment.TickCount64 < ate;) if (fila.TryTake(out _, 50)) AoConsumir?.Invoke();
+            }
+        }
     }
 
     void Resumir()
@@ -122,7 +148,6 @@ sealed class Video : IDisposable
 
     void Preparar()
     {
-        MediaFactory.MFStartup(true).CheckError();
         D3D11.D3D11CreateDevice((IDXGIAdapter?)null, DriverType.Hardware, DeviceCreationFlags.VideoSupport | DeviceCreationFlags.BgraSupport,
             [FeatureLevel.Level_11_1, FeatureLevel.Level_11_0], out ID3D11Device? d, out ID3D11DeviceContext? c).CheckError();
         dev = d!; ctx = c!;
@@ -143,6 +168,7 @@ sealed class Video : IDisposable
             BufferUsage = Usage.RenderTargetOutput, BufferCount = 3, Scaling = Scaling.None, SwapEffect = SwapEffect.FlipDiscard, AlphaMode = AlphaMode.Ignore,
         });
         fabrica.MakeWindowAssociation(janela, WindowAssociationFlags.IgnoreAll);
+        Preparos++;
         Registro.Escrever("placa: " + placa.Description.Description);
     }
 
@@ -270,8 +296,12 @@ sealed class Video : IDisposable
 
     void Soltar()
     {
-        ultimo?.Dispose(); mft?.Dispose(); processador?.Dispose(); enumerador?.Dispose();
-        troca?.Dispose(); gerente?.Dispose(); vctx?.Dispose(); vdev?.Dispose(); ctx?.Dispose(); dev?.Dispose();
+        ultimo?.Dispose(); ultimo = null; mft?.Dispose(); mft = null;
+        processador?.Dispose(); processador = null; enumerador?.Dispose(); enumerador = null;
+        troca?.Dispose(); troca = null!; gerente?.Dispose(); gerente = null!;
+        // A janela so aceita outra imagem depois que a anterior foi solta de verdade.
+        if (ctx != null) { ctx.ClearState(); ctx.Flush(); }
+        vctx?.Dispose(); vctx = null!; vdev?.Dispose(); vdev = null!; ctx?.Dispose(); ctx = null!; dev?.Dispose(); dev = null!;
     }
 
     public void Dispose() { sair = true; thread.Join(2000); }

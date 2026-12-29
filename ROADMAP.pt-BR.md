@@ -5,13 +5,12 @@
 É uma ordem de intenção, não uma promessa de datas. Tem uma opinião? Abra uma issue.
 
 ## Próximos
-- [ ] Downloads prontos para Windows e Mac, gerados pelo GitHub Actions
-- [ ] **Duas telas**, cada uma no seu monitor ou na sua janela
+- [ ] Primeiros downloads prontos: o `.exe` e o `.pkg`, com o SHA-256 de cada um
 - [ ] Resolução que acompanha o tamanho da janela
+- [ ] **Duas telas**, cada uma no seu monitor ou na sua janela
 
 ## Depois
-- [ ] Instalador do Mac assinado e autenticado pela Apple
-- [ ] App do Windows assinado, com atualização automática
+- [ ] Som comprimido, para gastar menos dados
 - [ ] Arrastar arquivos para dentro da janela
 - [ ] Melhor comportamento em redes móveis fracas
 - [ ] Duas pessoas no mesmo Mac, cada uma na sua conta (precisa de pesquisa: o macOS pode não permitir captura e teclado em uma sessão em segundo plano)
@@ -19,8 +18,14 @@
 - [ ] Acordar um Mac em repouso
 - [ ] Macs com Intel
 - [ ] Mais idiomas
+- [ ] App do Windows assinado, por um programa gratuito para código aberto
+- [ ] Instalador do Mac assinado e autenticado pela Apple, quando o projeto puder pagar
+- [ ] Atualização automática, depois das assinaturas
 
 ## Feito
+- [x] O Mac é bloqueado mesmo se o app dele fechar ou cair no meio de uma sessão
+- [x] A lista de Macs resiste a um arquivo estragado, e o vídeo volta depois de a placa reiniciar
+- [x] Testes automáticos dos dois lados, uma versão só e aviso quando um lado é antigo demais
 - [x] Conexão cifrada, com a identidade do Mac conferida antes da senha
 - [x] Interface em português, inglês e espanhol, conforme o idioma do sistema
 - [x] Visual do Windows 11, com temas claro e escuro

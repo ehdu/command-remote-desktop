@@ -31,8 +31,15 @@ enum Msg {
     static let arqInicio: UInt8 = 10, arqDados: UInt8 = 11, arqFim: UInt8 = 12, arqAck: UInt8 = 13, arqPedir: UInt8 = 14, arqCancelar: UInt8 = 15
     static let qualidade: UInt8 = 16, letra: UInt8 = 17, sair: UInt8 = 18, pausar: UInt8 = 19, copiaEspera: UInt8 = 20
     // Mac -> cliente
-    static let resposta: UInt8 = 129, tela: UInt8 = 130, quadro: UInt8 = 131, textoMac: UInt8 = 132, pong: UInt8 = 133, cursor: UInt8 = 134, som: UInt8 = 135, fundo: UInt8 = 146, colarMenu: UInt8 = 147
+    static let resposta: UInt8 = 129, tela: UInt8 = 130, quadro: UInt8 = 131, textoMac: UInt8 = 132, pong: UInt8 = 133, cursor: UInt8 = 134, som: UInt8 = 135, fundo: UInt8 = 146, colarMenu: UInt8 = 147, versao: UInt8 = 148
     static let arqOferta: UInt8 = 140, arqDadosMac: UInt8 = 141, arqFimMac: UInt8 = 142, arqAckMac: UInt8 = 143, arqPronto: UInt8 = 144, arqErro: UInt8 = 145
+}
+
+/// Numero da conversa entre os dois lados. Quem nao diz o seu e de antes de ele existir: vale 1.
+/// Mensagem nova que o outro lado pode ignorar nao muda nada aqui; mudanca de formato aumenta `atual`; `minimo` so sobe quando a versao antiga nao da mais para atender.
+enum Protocolo {
+    static let atual = 2, minimo = 1
+    static func de(_ login: [String: String]) -> Int { Int(login["protocolo"] ?? "") ?? 1 }
 }
 
 func log(_ t: String) { FileHandle.standardError.write(Data("\(Date()) \(t)\n".utf8)) }
@@ -732,6 +739,7 @@ final class Servidor {
     private var mudancaTexto = 0
     private var energia: IOPMAssertionID = 0
     private var atividade: NSObjectProtocol?
+    private var travando = false // o app caiu no meio de uma sessao: bloqueia o Mac antes de atender alguem
     var aoMudar: (String) -> Void = { _ in }
 
     private func aCada(_ s: Double, _ f: @escaping () -> Void) {
@@ -807,6 +815,15 @@ final class Servidor {
                 log(motivo)
                 if let c = cliente { recusar(c, motivo) }
             }
+            if Pendencia.existe {
+                travando = true
+                Privacidade.bloquear(fila) { [self] ok in
+                    log("o app fechou no meio de uma sessao: mac bloqueado: \(ok ? "sim" : "nao")")
+                    if ok { Pendencia.limpar() }
+                    travando = false
+                    abrirPorta()
+                }
+            }
             abrirPorta()
             aCada(5) { [unowned self] in abrirPorta() }
             aCada(0.25) { [unowned self] in ajustarQualidade() }
@@ -819,6 +836,7 @@ final class Servidor {
 
     /// Atende em todas as redes deste Mac, sempre com TLS e com a identidade dele. Quem pode falar com ele, `receber` decide.
     private func abrirPorta() {
+        if travando { return }
         if identidade == nil { identidade = Identidade.abrir() }
         guard let identidade else { aoMudar(Idioma.menu("Esperando o Mac liberar as chaves...")); return }
         let ip = ipTailscale() ?? ipLocal()
@@ -950,6 +968,9 @@ final class Servidor {
         Idioma.cliente = Idioma.escolher(j?["idioma"] ?? "en")
         guard falhas[origem, default: []].count < 5, jaEntraram.contains(origem) || falhas.values.reduce(0, { $0 + $1.count }) < 40 else { recusar(c, Idioma.aviso("Muitas tentativas. Espere 5 minutos.")); return }
         guard let j, let usuario = j["usuario"], let senha = j["senha"] else { c.cancel(); return }
+        let protocolo = Protocolo.de(j)
+        guard protocolo >= Protocolo.minimo else { recusar(c, Idioma.aviso("O app deste computador é antigo demais para este Mac. Atualize-o.")); return }
+        log("windows: versao \((j["versao"] ?? "antiga").prefix(20)) protocolo \(protocolo)")
         falhas[origem, default: []].append(Date()) // conta ja como falha, para tentativas simultaneas nao furarem o limite
         DispatchQueue.global().async {
             #if TESTE
@@ -971,6 +992,7 @@ final class Servidor {
                     self.querCopiar = j["copiar"] != "0"
                     self.querBloquear = j["bloquear"] == "1"
                     self.querApagar = j["apagar"] == "1"
+                    if self.querBloquear { Pendencia.marcar() } else { Pendencia.limpar() }
                     if self.apagado && !self.querApagar { self.devolverMonitor() }
                     self.manterApagado()
                 }
@@ -1020,6 +1042,8 @@ final class Servidor {
         var id: IOPMAssertionID = 0
         IOPMAssertionDeclareUserActivity("Command Remote Desktop" as CFString, kIOPMUserActiveLocal, &id)
         enviar(Msg.resposta, Data([1]) + Data((AXIsProcessTrusted() ? "" : Idioma.aviso("Libere a Acessibilidade para usar mouse e teclado.")).utf8))
+        let minha = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
+        enviar(Msg.versao, (try? JSONEncoder().encode(["protocolo": "\(Protocolo.atual)", "versao": minha])) ?? Data()) // um Windows antigo ignora
         if let fundo { enviar(Msg.fundo, fundo) }
         // Sem isto o macOS desacelera o app, por ele ficar em segundo plano (App Nap).
         atividade = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .latencyCritical], reason: "Command Remote Desktop conectado")
@@ -1079,6 +1103,20 @@ final class Servidor {
         if foi.wait(timeout: .now() + 1.5) == .success { usleep(300_000) } // da tempo de sair pela rede
     }
 
+    /// O app vai fechar com alguem conectado, ou logo depois de uma queda: bloqueia antes, porque sem ele ninguem mais bloqueia.
+    func bloquearAoSair() {
+        let foi = DispatchSemaphore(value: 0)
+        fila.async { [self] in
+            guard Pendencia.existe else { foi.signal(); return }
+            Privacidade.bloquear(fila) { ok in
+                log("mac bloqueado ao fechar o app: \(ok ? "sim" : "nao")")
+                if ok { Pendencia.limpar() }
+                foi.signal()
+            }
+        }
+        _ = foi.wait(timeout: .now() + 4)
+    }
+
     private func encerrar(_ c: NWConnection) {
         guard c === cliente else { return }
         cliente = nil
@@ -1109,6 +1147,7 @@ final class Servidor {
         Privacidade.bloquear(fila) { [weak self] ok in
             log("mac bloqueado ao desconectar: \(ok ? "sim" : "nao")")
             guard let self, s == self.saidaTela, self.cliente == nil else { return }
+            if ok { Pendencia.limpar() }
             self.devolverMonitor()
             depois()
         }
@@ -1330,7 +1369,7 @@ final class App: NSObject, NSApplicationDelegate {
     }
 
     private func avisarSaida() {
-        guard desligando else { return }
+        guard desligando else { servidor.bloquearAoSair(); return } // ao reiniciar, a sessao acaba de qualquer jeito
         desligando = false
         servidor.despedir() // sem texto: quem mandou reiniciar ja sabe
     }
@@ -1381,8 +1420,29 @@ if let i = CommandLine.arguments.firstIndex(of: "trava") {
     print("arquivo normal:", pedir("bom.txt") == .success, "bytes", bytes)
     let antes = Date(); let presa = pedir("preso.txt") == .timedOut
     var livre = false; fila.sync { livre = true }
-    print("arquivo preso:", presa, "fila principal livre:", livre, "tempo", Date().timeIntervalSince(antes) < 6)
-    exit(0)
+    let rapido = Date().timeIntervalSince(antes) < 6
+    print("arquivo preso:", presa, "fila principal livre:", livre, "tempo", rapido)
+    exit(bytes > 0 && presa && livre && rapido ? 0 : 1)
+}
+// CommandRemote unidades: o que nao precisa de tela nem de rede
+if CommandLine.arguments.contains("unidades") {
+    var ruins = 0
+    func confere(_ nome: String, _ ok: Bool) { if !ok { ruins += 1; print("ERRO", nome) } }
+    Pendencia.limpar(); confere("sem marca", !Pendencia.existe)
+    Pendencia.marcar(); confere("com marca", Pendencia.existe)
+    Pendencia.limpar(); confere("marca limpa", !Pendencia.existe)
+    try! "outra vez que o Mac ligou".write(to: Pendencia.onde, atomically: true, encoding: .utf8)
+    confere("marca de antes de reiniciar", !Pendencia.existe)
+    confere("marca velha some", !FileManager.default.fileExists(atPath: Pendencia.onde.path))
+    confere("protocolo antigo", Protocolo.de([:]) == 1 && Protocolo.de(["protocolo": "x"]) == 1)
+    confere("protocolo novo", Protocolo.de(["protocolo": "7"]) == 7)
+    // O mesmo certificado tem de dar o mesmo codigo no Windows: ver testes/CodigoTestes.cs.
+    confere("codigo", Identidade.codigo(de: Data("abc".utf8)) == "RBW3-FHWH-299Y-NJC3")
+    func ip(_ a: UInt32, _ b: UInt32, _ c: UInt32, _ d: UInt32) -> Bool { deRedePropria(a << 24 | b << 16 | c << 8 | d) }
+    confere("redes proprias", ip(10, 0, 0, 1) && ip(172, 16, 0, 1) && ip(172, 31, 9, 9) && ip(192, 168, 1, 1) && ip(100, 64, 0, 1) && ip(100, 127, 0, 1) && ip(127, 0, 0, 1))
+    confere("internet", !ip(8, 8, 8, 8) && !ip(172, 32, 0, 1) && !ip(100, 128, 0, 1) && !ip(192, 169, 0, 1))
+    print("unidades testadas, erros: \(ruins)")
+    exit(ruins == 0 ? 0 : 1)
 }
 #endif
 #if TESTE // CommandRemote letras: digita tudo num campo de texto proprio, sem tocar no teclado do sistema

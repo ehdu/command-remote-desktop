@@ -23,6 +23,7 @@ enum Idioma {
         "Código": ("Code", "Código"),
         "compare na primeira conexão": ("compare it on the first connection", "compáralo en la primera conexión"),
         "Muitas tentativas. Espere 5 minutos.": ("Too many attempts. Wait 5 minutes.", "Demasiados intentos. Espera 5 minutos."),
+        "O app deste computador é antigo demais para este Mac. Atualize-o.": ("The app on this computer is too old for this Mac. Update it.", "La aplicación de este equipo es demasiado antigua para este Mac. Actualízala."),
         "Usuário ou senha incorretos.": ("Wrong user name or password.", "Usuario o contraseña incorrectos."),
         "Libere a Gravação de Tela para o Command Remote Desktop, nos Ajustes do Mac.": ("Allow Screen Recording for Command Remote Desktop in the Mac's System Settings.", "Permite la Grabación de pantalla para Command Remote Desktop en los Ajustes del Mac."),
         "Outro computador se conectou a este Mac.": ("Another computer connected to this Mac.", "Otro equipo se conectó a este Mac."),

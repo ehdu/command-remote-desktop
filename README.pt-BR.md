@@ -12,7 +12,7 @@
 
 O Command Remote Desktop tem duas partes: um app pequeno no **Mac** que você quer acessar e um único `.exe` no **Windows** que está na sua frente. Os dois conversam direto e cifrado, na rede de casa ou por uma VPN sua, como o [Tailscale](https://tailscale.com). O app não pede conta; o Tailscale, se você usar, tem a dele.
 
-> **Situação: no começo (0.0.8).** Testado em poucas máquinas.
+> **Situação: no começo (0.1.0).** Testado em poucas máquinas.
 
 ## O que faz
 
@@ -35,7 +35,7 @@ O Command Remote Desktop tem duas partes: um app pequeno no **Mac** que você qu
 - Conexão cifrada (TLS). O Windows confere a identidade do Mac antes de enviar a senha
 - Entra com a sua conta do Mac e desbloqueia o Mac para você
 - Deixa o monitor do Mac preto enquanto você está conectado
-- Bloqueia o Mac quando você desconecta (com um minuto de tolerância se a rede cair)
+- Bloqueia o Mac quando você desconecta (com um minuto de tolerância se a rede cair), e também se o app do Mac fechar no meio
 
 **Conforto**
 - Reconecta sozinha depois de uma queda
@@ -59,7 +59,32 @@ A placa de vídeo do PC precisa decodificar HEVC. Quase todas as dos últimos de
 
 ## Instalar
 
-Ainda não há download pronto: você compila cada lado uma vez.
+Veja se já há arquivos prontos em [Releases](https://github.com/ehdu/command-remote-desktop/releases). Se houver, siga o quadro abaixo; se não, ou se preferir, compile cada lado uma vez, como nos passos 1 e 2.
+
+<details>
+<summary><b>Com os arquivos prontos</b>: os avisos que aparecem e o que fazer</summary>
+
+O projeto não paga pelas assinaturas da Apple e da Microsoft, por isso os dois sistemas avisam na primeira vez. Baixe só da página de Releases deste repositório.
+
+**No Mac**, sentado na frente dele:
+1. Abra o `.pkg`. O macOS diz que não conseguiu verificar o arquivo: feche o aviso.
+2. Vá em **Ajustes do Sistema → Privacidade e Segurança**, desça até o fim e clique em **Abrir Mesmo Assim**.
+3. Siga o instalador. No fim o app abre e leva você às permissões.
+
+**No Windows:**
+1. Abra o `.exe`. Se aparecer "O Windows protegeu o computador", clique em **Mais informações → Executar assim mesmo**.
+
+**Para conferir um arquivo**, compare o SHA-256 dele com o publicado na versão:
+
+```powershell
+Get-FileHash "Command Remote Desktop Connection.exe"
+```
+```bash
+shasum -a 256 "Command Remote Desktop.pkg"
+```
+
+Se você já usava uma cópia compilada por você, o Mac pede as permissões de novo ao passar para o `.pkg`, porque a assinatura é outra.
+</details>
 
 ### 1. No Mac
 
@@ -86,10 +111,10 @@ Não apague a pasta clonada: o app grava o registro nela, e as atualizações sa
 ```powershell
 git clone https://github.com/ehdu/command-remote-desktop.git
 cd command-remote-desktop\windows
-dotnet publish -c Release --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o ..\pronto
+powershell -ExecutionPolicy Bypass -File publicar.ps1
 ```
 
-Abra `pronto\Command Remote Desktop Connection.exe`. É um arquivo só, então pode copiar para onde quiser. O app não é assinado: o Windows pode avisar na primeira vez que você abrir uma cópia vinda de outro computador.
+Abra `Command Remote Desktop Connection.exe`, dentro de `pronto`, na pasta com o número da versão. É um arquivo só, então pode copiar para onde quiser. O app não é assinado: o Windows pode avisar na primeira vez que você abrir uma cópia vinda de outro computador.
 
 ### 3. Conectar
 
@@ -155,6 +180,7 @@ Com o app fixado na barra de tarefas, clique nele com o botão direito para ver 
 - Uma pessoa por vez, na conta que está aberta no Mac
 - Uma tela só
 - A tela virtual usa uma API privada do macOS, e uma versão futura pode quebrá-la. Nesse caso ainda dá para usar a resolução do próprio Mac
+- A identidade do Mac também depende de uma função não documentada do macOS. Se ela sumir, o app não aceita conexões até ser atualizado: tenha um segundo caminho antes de atualizar o macOS
 
 ## Desinstalar
 

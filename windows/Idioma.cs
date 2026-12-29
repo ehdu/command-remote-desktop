@@ -55,6 +55,8 @@ static class Idioma
         ["A conexão com o Mac caiu."] = ("The connection to the Mac was lost.", "Se perdió la conexión con el Mac."),
         ["O Mac parou de responder."] = ("The Mac stopped responding.", "El Mac dejó de responder."),
         ["Abrindo a mesa do Mac..."] = ("Opening the Mac's desktop...", "Abriendo el escritorio del Mac..."),
+        ["Falha no vídeo:"] = ("Video failed:", "Falló el vídeo:"),
+        ["O app do Mac é antigo demais para este computador. Atualize-o."] = ("The app on the Mac is too old for this computer. Update it.", "La aplicación del Mac es demasiado antigua para este equipo. Actualízala."),
         ["Conectando"] = ("Connecting", "Conectando"),
         ["Tentando reconectar ao Mac. Assim que a rede voltar, você continua de onde parou."] = ("Trying to reconnect to the Mac. When the network is back, you continue where you stopped.", "Intentando volver a conectar con el Mac. Cuando vuelva la red, seguirás donde estabas."),
         ["Conexão perdida"] = ("Connection lost", "Conexión perdida"),

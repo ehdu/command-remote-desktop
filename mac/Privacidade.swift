@@ -43,3 +43,36 @@ enum Privacidade {
         #endif
     }
 }
+
+/// Marca em disco: ha uma sessao remota que pediu para bloquear o Mac no fim. Se o app cair, quem abrir depois ainda sabe disso.
+/// Vale so ate o Mac reiniciar, porque ai a sessao ja acabou.
+enum Pendencia {
+    #if TESTE
+    static let onde = FileManager.default.temporaryDirectory.appendingPathComponent("command-remote-teste-bloquear")
+    #else
+    static let onde = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/local.command-remote-desktop/bloquear")
+    #endif
+
+    /// Muda a cada vez que o Mac liga.
+    private static let ligacao: String = {
+        var n = 0
+        guard sysctlbyname("kern.bootsessionuuid", nil, &n, nil, 0) == 0, n > 1 else { return "?" }
+        var b = [UInt8](repeating: 0, count: n)
+        guard sysctlbyname("kern.bootsessionuuid", &b, &n, nil, 0) == 0 else { return "?" }
+        return String(decoding: b.prefix { $0 != 0 }, as: UTF8.self)
+    }()
+
+    static var existe: Bool {
+        guard let t = try? String(contentsOf: onde, encoding: .utf8) else { return false }
+        if t == ligacao { return true }
+        limpar()
+        return false
+    }
+    static func marcar() {
+        do {
+            try FileManager.default.createDirectory(at: onde.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try ligacao.write(to: onde, atomically: true, encoding: .utf8)
+        } catch { log("marca de bloqueio: \(error.localizedDescription)") }
+    }
+    static func limpar() { try? FileManager.default.removeItem(at: onde) }
+}

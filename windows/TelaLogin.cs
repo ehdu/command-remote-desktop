@@ -59,30 +59,81 @@ sealed class Config
     public List<Maquina> Maquinas { get; set; } = []; // a mais recente primeiro
     public ModoTema Tema { get; set; }
     static string Arquivo => Path.Combine(Registro.Pasta, "config.json");
+    static string Reserva => Arquivo + ".reserva"; // igual ao principal, para quando ele estragar
+    static string Danificado => Arquivo + ".danificado";
+    bool naoLida; // o arquivo existe e nao abriu: gravar por cima apagaria os Macs guardados
     static string Antigo => Path.Combine(Path.GetDirectoryName(Registro.Pasta)!, "MacRemoto", "config.json");
 
     public static Config Ler()
     {
-        try
+        // Na primeira abertura, traz os Macs de quem ja usava o Mesa Remota.
+        foreach (var arq in new[] { Arquivo, Reserva, Antigo })
         {
-            // Na primeira abertura, traz os Macs de quem ja usava o Mesa Remota.
-            var texto = File.ReadAllText(File.Exists(Arquivo) ? Arquivo : Antigo);
-            var c = JsonSerializer.Deserialize<Config>(texto) ?? new();
-            if (c.Maquinas.Count == 0) // formato antigo, com uma maquina so
+            try
             {
-                var m = JsonSerializer.Deserialize<Maquina>(texto);
-                if (m is { Endereco: not "" }) c.Maquinas.Add(m);
+                if (Abrir(arq) is not { } c) continue;
+                if (arq == Reserva) Registro.Escrever("config: lida da reserva");
+                return c;
             }
-            return c;
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Registro.Escrever("config: " + e.Message); return new() { naoLida = true }; }
+            catch (JsonException e)
+            {
+                Registro.Escrever($"config: {Path.GetFileName(arq)} danificado: {e.Message}");
+                try { if (arq == Arquivo) File.Copy(arq, Danificado, true); } catch (Exception x) when (x is IOException or UnauthorizedAccessException) { }
+            }
         }
-        catch (Exception) { return new(); }
+        return new();
     }
+
+    /// O arquivo estragado fica para recuperacao, mas pode ter a senha (cifrada) do Mac que a pessoa mandou remover.
+    public static void EsquecerDanificado()
+    {
+        try { File.Delete(Danificado); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Registro.Escrever("config: " + e.Message); }
+    }
+
+    /// null = nao existe. Outro programa (antivirus, copia de seguranca) pode estar com o arquivo aberto: insiste um pouco.
+    static Config? Abrir(string arq)
+    {
+        string texto;
+        for (int vez = 0; ; vez++)
+        {
+            try { texto = File.ReadAllText(arq); break; }
+            catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { return null; }
+            catch (IOException) when (vez < 10) { Thread.Sleep(30); }
+        }
+        var c = JsonSerializer.Deserialize<Config>(texto);
+        if (c?.Maquinas == null) throw new JsonException("sem conteudo");
+        if (c.Maquinas.Count == 0) // formato antigo, com uma maquina so
+        {
+            var m = JsonSerializer.Deserialize<Maquina>(texto);
+            if (m is { Endereco: not "" }) c.Maquinas.Add(m);
+        }
+        return c;
+    }
+    /// Grava ao lado e troca de uma vez: se faltar luz no meio, um dos dois arquivos esta inteiro.
+    /// A reserva sai sempre igual, para nao guardar a senha de um Mac que a pessoa removeu.
     public void Gravar()
     {
+        if (naoLida) { Registro.Escrever("config: nao gravada, porque a guardada nao abriu"); return; }
         try
         {
             Directory.CreateDirectory(Registro.Pasta);
-            File.WriteAllText(Arquivo, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
+            var d = JsonSerializer.SerializeToUtf8Bytes(this, new JsonSerializerOptions { WriteIndented = true });
+            foreach (var arq in new[] { Arquivo, Reserva })
+            {
+                var novo = $"{arq}.{Environment.ProcessId}.novo";
+                using (var f = File.Create(novo)) { f.Write(d); f.Flush(true); }
+                for (int vez = 0; ; vez++)
+                {
+                    try { File.Move(novo, arq, true); break; }
+                    catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                    {
+                        if (vez < 10) { Thread.Sleep(30); continue; }
+                        File.Delete(novo);
+                        throw;
+                    }
+                }
+            }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Registro.Escrever("config: " + e.Message); }
     }
@@ -438,6 +489,7 @@ sealed class TelaLogin : Form
         if (Achar(ConferirEndereco()) is not { } m) return;
         cfg.Maquinas.Remove(m); conferidas.Remove(m.Endereco);
         cfg.Gravar();
+        Config.EsquecerDanificado();
         MostrarRecentes();
         PreencherLista();
         Carregar(cfg.Maquinas.FirstOrDefault()?.Endereco ?? "");

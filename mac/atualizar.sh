@@ -8,6 +8,8 @@ conectado() { pgrep -x CommandRemote >/dev/null && grep -E " conectado: | descon
 for i in $(seq 1 3600); do conectado || break; sleep 1; done
 conectado && exit 1
 launchctl bootout gui/$UID/local.command-remote-desktop 2>/dev/null; pkill -x CommandRemote; sleep 1
+# Se ainda faltava bloquear o Mac, ele faz isso antes de sair.
+for i in 1 2 3 4 5; do pgrep -x CommandRemote >/dev/null || break; sleep 1; done
 ditto "build.noindex/Command Remote Desktop.app" ~/Applications/"Command Remote Desktop.app"
 # Avisa o macOS, para o icone novo aparecer.
 touch ~/Applications/"Command Remote Desktop.app"

@@ -1,0 +1,38 @@
+name: CI
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - name: Testes
+        run: dotnet test testes -c Release --filter "precisa!=placa"
+      - name: Gerar o .exe
+        run: ./windows/publicar.ps1 -Saida saida
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: saida
+          if-no-files-found: error
+  # O .pkg nao sai daqui: ele tem de levar sempre o mesmo certificado, que fica so no Mac de quem publica.
+  mac:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Testes
+        run: bash mac/testar.sh
+      - name: Compilar
+        run: |
+          bash mac/criar-assinatura.sh
+          bash mac/compilar.sh
+          test "$(plutil -extract CFBundleShortVersionString raw 'mac/build.noindex/Command Remote Desktop.app/Contents/Info.plist')" = "$(cat VERSAO)"
