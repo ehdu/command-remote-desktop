@@ -34,5 +34,7 @@ jobs:
       - name: Compilar
         run: |
           bash mac/criar-assinatura.sh
+          # Nesta maquina o codesign so acha o certificado se o chaveiro estiver na lista de busca.
+          security list-keychains -d user -s "$PWD/mac/assinatura.keychain-db" "$HOME/Library/Keychains/login.keychain-db"
           bash mac/compilar.sh
           test "$(plutil -extract CFBundleShortVersionString raw 'mac/build.noindex/Command Remote Desktop.app/Contents/Info.plist')" = "$(cat VERSAO)"
