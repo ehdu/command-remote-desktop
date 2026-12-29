@@ -79,7 +79,7 @@ struct AbaAjustes: View {
             Campo(nome: "Janela") {
                 VStack(alignment: .leading, spacing: 3) {
                     Toggle(t("Ocultar o ícone do Dock"), isOn: $s.ocultarDock).toggleStyle(.checkbox)
-                    Explicacao("O ícone some quando a janela fecha. O app continua na barra de menus.").padding(.leading, 20)
+                    Explicacao("O app fica só na barra de menus.").padding(.leading, 20)
                 }
             }
             Campo(nome: "Sem ninguém por perto") {
@@ -121,7 +121,6 @@ final class JanelaAjustes: NSObject, NSWindowDelegate {
             j.delegate = self; j.center()
             (janela, situacao, abas) = (j, s, c)
             s.acompanhar()
-            Dock.abriu("ajustes")
         }
         abas?.selectedTabViewItemIndex = a.rawValue
         NSApp.activate(ignoringOtherApps: true)
@@ -147,6 +146,5 @@ final class JanelaAjustes: NSObject, NSWindowDelegate {
     func windowWillClose(_ n: Notification) {
         situacao?.parar()
         (janela, situacao, abas) = (nil, nil, nil)
-        Dock.fechou("ajustes")
     }
 }

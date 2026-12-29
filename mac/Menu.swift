@@ -5,15 +5,14 @@ let VERSAO_DO_APP = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as
 
 enum Estado { case iniciando, chaves, semRede, pronto, conectado, desligado }
 
-/// O icone no Dock: sempre com a janela aberta, para ela nao se perder; com ela fechada, so se a pessoa quiser.
+/// O icone no Dock: so se a pessoa quiser. Com ele oculto, nem a janela de ajustes o mostra: bastaria aparecer uma vez para o macOS o guardar nos apps recentes do Dock.
+/// As boas-vindas sao a excecao, para nao se perderem atras dos Ajustes do macOS.
 enum Dock {
     private static let chave = "iconeFixoNoDock"
     static var ocultar: Bool { get { !UserDefaults.standard.bool(forKey: chave) } set { UserDefaults.standard.set(!newValue, forKey: chave) } }
-    static func politica(janela: Bool, ocultar: Bool) -> NSApplication.ActivationPolicy { janela || !ocultar ? .regular : .accessory }
-    private static var abertas = Set<String>()
-    static func abriu(_ j: String) { abertas.insert(j); aplicar() }
-    static func fechou(_ j: String) { abertas.remove(j); aplicar() }
-    static func aplicar() { NSApp.setActivationPolicy(politica(janela: !abertas.isEmpty, ocultar: ocultar)) }
+    static var boasVindas = false { didSet { aplicar() } }
+    static func politica(boasVindas: Bool, ocultar: Bool) -> NSApplication.ActivationPolicy { boasVindas || !ocultar ? .regular : .accessory }
+    static func aplicar() { NSApp.setActivationPolicy(politica(boasVindas: boasVindas, ocultar: ocultar)) }
 }
 
 /// A chave do macOS fica cinza em janela que nao esta ativa, e um menu nunca esta. Esta mostra a cor de destaque sempre que ligada.

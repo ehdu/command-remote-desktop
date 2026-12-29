@@ -46,7 +46,7 @@ enum Idioma {
         "Permissões": ("Permissions", "Permisos"),
         "Janela": ("Window", "Ventana"),
         "Ocultar o ícone do Dock": ("Hide Dock icon", "Ocultar el icono del Dock"),
-        "O ícone some quando a janela fecha. O app continua na barra de menus.": ("The icon goes away when the window closes. The app stays in the menu bar.", "El icono desaparece al cerrar la ventana. La app sigue en la barra de menús."),
+        "O app fica só na barra de menus.": ("The app stays in the menu bar only.", "La app queda solo en la barra de menús."),
         "Já ligou a chave da tela? O macOS só confirma depois de reabrir o app.": ("Already turned on the screen switch? macOS only confirms it after the app reopens.", "¿Ya activaste la pantalla? macOS solo lo confirma al volver a abrir la app."),
         "Sem ninguém por perto": ("With nobody nearby", "Sin nadie cerca"),
         "Idioma": ("Language", "Idioma"),

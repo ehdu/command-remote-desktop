@@ -14,7 +14,11 @@ final class Situacao: ObservableObject {
     @Published var pediuTela = false
     @Published var copiado: String?
     func copiar(_ s: String) { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(s, forType: .string); copiado = s }
-    @Published var ocultarDock = Dock.ocultar { didSet { Dock.ocultar = ocultarDock; Dock.aplicar() } }
+    @Published var ocultarDock = Dock.ocultar { didSet {
+        Dock.ocultar = ocultarDock; Dock.aplicar()
+        let j = NSApp.keyWindow // ao sair do Dock, o macOS pode mandar a janela para tras
+        DispatchQueue.main.async { NSApp.activate(ignoringOtherApps: true); j?.makeKeyAndOrderFront(nil) }
+    } }
     @Published var ip: String?      // no Tailscale
     @Published var endereco: String? // o que usar no Windows
     @Published var codigo: String?
@@ -250,7 +254,7 @@ final class JanelaBoasVindas: NSObject, NSWindowDelegate {
             j.isReleasedWhenClosed = false; j.delegate = self; j.center()
             (janela, situacao) = (j, s)
             s.acompanhar()
-            Dock.abriu("boasVindas") // enquanto isso fica no Dock, para nao se perder atras dos Ajustes
+            Dock.boasVindas = true // enquanto isso fica no Dock, para nao se perder atras dos Ajustes
         }
         NSApp.activate(ignoringOtherApps: true)
         janela?.makeKeyAndOrderFront(nil)
@@ -260,6 +264,6 @@ final class JanelaBoasVindas: NSObject, NSWindowDelegate {
         if CGPreflightScreenCaptureAccess() && AXIsProcessTrusted() { UserDefaults.standard.removeObject(forKey: Situacao.chave) }
         situacao?.parar()
         (janela, situacao) = (nil, nil)
-        Dock.fechou("boasVindas")
+        Dock.boasVindas = false
     }
 }
