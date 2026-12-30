@@ -14,8 +14,12 @@ clang -dynamiclib "$T/fora.c" -o "$T/fora.dylib"
 invadir() { DYLD_INSERT_LIBRARIES="$T/fora.dylib" "$T/CommandRemoteTeste" unidades 2>/dev/null || true; }
 [[ "$(invadir)" == *INVADIU* ]] || { echo "ERRO: a prova da invasao nao funciona mais"; exit 1; }
 codesign --force --options runtime --sign - "$T/CommandRemoteTeste"
-[[ "$(invadir)" != *INVADIU* ]] || { echo "ERRO: codigo de fora entrou no app"; exit 1; }
-echo "ok   codigo de fora nao entra no app"
+F=$(codesign -d --verbose=2 "$T/CommandRemoteTeste" 2>&1); [[ "$F" == *runtime* ]] || { echo "ERRO: assinado sem runtime"; exit 1; }
+# Quem faz valer e o SIP do macOS. Com ele desligado, como nas maquinas do GitHub, nenhum app fica protegido e a prova nao diz nada.
+SIP=$(csrutil status 2>&1 || true)
+if [[ "$SIP" != *"status: enabled"* ]]; then echo "PULADO codigo de fora no app: $SIP"
+elif [[ "$(invadir)" == *INVADIU* ]]; then echo "ERRO: codigo de fora entrou no app"; exit 1
+else echo "ok   codigo de fora nao entra no app"; fi
 "$T/CommandRemoteTeste" unidades
 mkdir "$T/arquivos"; echo conteudo > "$T/arquivos/bom.txt"; echo conteudo > "$T/arquivos/preso.txt"
 "$T/CommandRemoteTeste" trava "$T/arquivos"
