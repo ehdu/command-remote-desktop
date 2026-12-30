@@ -188,7 +188,7 @@ func runTests() {
         try! full.write(to: reg, atomically: true, encoding: .utf8)
         LaunchService.trimLog(reg, maximum: 100_000, keeps: 100); check("a small log does not change", (try? String(contentsOf: reg, encoding: .utf8)) == full)
         let openFile = open(reg.path, O_WRONLY | O_APPEND) // as launchd leaves it
-        LaunchService.trimLog(reg, maximum: 5000, keeps: 100); write(openFile, "after\n", 7); close(openFile)
+        LaunchService.trimLog(reg, maximum: 5000, keeps: 100); write(openFile, "after\n", 6); close(openFile)
         let remained = ((try? String(contentsOf: reg, encoding: .utf8)) ?? "").split(separator: "\n")
         check("a large log keeps only the end, in whole lines", remained.count < 12 && remained.first?.hasPrefix("line 99") == true && remained.suffix(2) == ["line 1000", "after"])
         try? FileManager.default.removeItem(at: reg)
