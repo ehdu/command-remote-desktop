@@ -113,4 +113,42 @@ public sealed class ConexaoTestes : IDisposable
         await chegou.Task.WaitAsync(TimeSpan.FromSeconds(10));
         Assert.Equal(Senha, veio); Assert.Equal(dados, bytes); Assert.InRange(maior, 16 * 1024 + 1, Pedacos.Maior);
     }
+
+    /// Fechar a janela no meio de uma copia: sem a despedida, o Mac acha que a rede caiu e fica um minuto aberto antes de bloquear.
+    [Fact]
+    public async Task FecharNoMeioDaCopiaAvisaOMac()
+    {
+        var comecou = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var mac = Task.Run(async () =>
+        {
+            using var t = await porta.AcceptTcpClientAsync(); t.ReceiveBufferSize = 64 * 1024; using var s = new SslStream(t.GetStream());
+            await s.AuthenticateAsServerAsync(certificado);
+            await Ler(s); await Mandar(s, Msg.Resposta, [1]);
+            using var fim = new CancellationTokenSource(); using var vez = new SemaphoreSlim(1);
+            async Task Responder(byte tipo, byte[] d) { await vez.WaitAsync(); try { await Mandar(s, tipo, d); } catch (Exception e) when (e is IOException or ObjectDisposedException) { } finally { vez.Release(); } }
+            var imagem = Task.Run(async () => { while (!fim.IsCancellationRequested) { await Responder(Msg.Som, new byte[40_000]); await Task.Delay(2); } }); // a tela nao para de chegar
+            try
+            {
+                for (int n = 0; ;)
+                {
+                    var (tipo, d) = await Ler(s);
+                    if (tipo == Msg.Sair) return true;
+                    if (tipo != Msg.ArqDados) continue;
+                    await Task.Delay(30); // rede lenta: ha sempre arquivo a caminho
+                    _ = Responder(Msg.ArqAckMac, d[..4]);
+                    if (++n == 20) comecou.SetResult();
+                }
+            }
+            catch (IOException) { return false; }
+            finally { fim.Cancel(); await imagem; }
+        });
+        Directory.CreateDirectory(pasta); var arq = Path.Combine(pasta, "a.bin"); File.WriteAllBytes(arq, new byte[60_000_000]);
+        var c = Nova(); await Entrar(c, Identidade);
+        var caiu = false; c.AoCair += (_, _) => caiu = true;
+        using var a = new Arquivos(c); c.Iniciar(); a.Enviar([arq]);
+        await comecou.Task.WaitAsync(TimeSpan.FromSeconds(20));
+        c.Despedir(); c.Dispose();
+        Assert.True(await mac.WaitAsync(TimeSpan.FromSeconds(15)), "o Mac nao recebeu a despedida");
+        Assert.False(caiu); // fechar de proposito nao e queda
+    }
 }

@@ -597,6 +597,7 @@ sealed class TelaSessao : Form
         relogio.Stop();
         RemoveClipboardFormatListener(Handle);
         teclado?.Dispose();
+        Hide(); // a despedida pode levar um instante no meio de uma copia
         con?.Despedir();
         con?.Dispose();
         video?.Dispose();

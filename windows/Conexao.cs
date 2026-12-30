@@ -128,8 +128,8 @@ sealed class Conexao : IDisposable
     public void Iniciar()
     {
         Interlocked.Exchange(ref ultimoSinal, Environment.TickCount64);
-        new Thread(Ler) { IsBackground = true, Name = "rede-ler" }.Start();
-        (escritor = new Thread(Escrever) { IsBackground = true, Name = "rede-escrever" }).Start();
+        (leitor = new Thread(Ler) { IsBackground = true, Name = "rede-ler" }).Start();
+        new Thread(Escrever) { IsBackground = true, Name = "rede-escrever" }.Start();
         new Thread(Pingar) { IsBackground = true, Name = "rede-ping" }.Start();
     }
 
@@ -146,6 +146,7 @@ sealed class Conexao : IDisposable
                 var d = new byte[n];
                 rede.ReadExactly(d);
                 Interlocked.Exchange(ref ultimoSinal, Environment.TickCount64);
+                if (despedindo) continue; // so falta o Mac fechar
                 switch (cab[0])
                 {
                     case Msg.Versao:
@@ -216,6 +217,7 @@ sealed class Conexao : IDisposable
         if (Interlocked.Exchange(ref fechada, 1) != 0) return;
         tcp.Close();
         saida.Fechar();
+        if (despedindo) return; // foi o Mac que fechou, porque pedimos
         Registro.Escrever("caiu: " + motivo);
         AoCair?.Invoke(motivo, definitivo);
     }
@@ -265,15 +267,18 @@ sealed class Conexao : IDisposable
     public void PedirChave() => Enviar(Msg.PedirChave, default);
     public void Recebido() => Enviar(Msg.Recebido, default);
 
-    Thread? escritor;
+    Thread? leitor;
+    volatile bool despedindo;
 
     /// Fechou de proposito: avisa o Mac, que bloqueia na hora em vez de esperar uma reconexao.
     public void Despedir()
     {
         if (fechada != 0) return;
+        despedindo = true;
         Enviar(Msg.Sair, default);
         saida.Fechar(largarArquivos: true);
-        escritor?.Join(700);
+        // Espera o Mac fechar, sem parar de ler: fechar aqui com imagem ainda chegando faz o Windows jogar fora o que nao saiu, e a despedida ia junto.
+        if (leitor?.Join(5000) == false) Registro.Escrever("despedida sem resposta do Mac");
     }
 
     public void Dispose()
