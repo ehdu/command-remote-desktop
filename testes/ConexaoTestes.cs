@@ -1,0 +1,116 @@
+using System.Buffers.Binary;
+using System.Net;
+using System.Net.Security;
+using System.Net.Sockets;
+using System.Security.Authentication;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
+using System.Text;
+using System.Text.Json;
+using CommandRemoteDesktop;
+
+/// Um Mac de mentira, nesta maquina, para conferir a promessa principal: a senha so vai para o Mac conhecido.
+[Collection("pasta")]
+public sealed class ConexaoTestes : IDisposable
+{
+    const string Senha = "segredo-que-nao-pode-vazar";
+    readonly string antes = Registro.Pasta, pasta = Path.Combine(Path.GetTempPath(), "crd-teste-" + Guid.NewGuid().ToString("N"));
+    readonly TcpListener porta = new(IPAddress.Loopback, 0);
+    readonly X509Certificate2 certificado;
+    string Identidade => Convert.ToHexString(SHA256.HashData(certificado.RawData));
+
+    public ConexaoTestes()
+    {
+        Registro.Pasta = Path.Combine(pasta, "app");
+        using var k = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        using var c = new CertificateRequest("CN=Mac de mentira", k, HashAlgorithmName.SHA256).CreateSelfSigned(DateTimeOffset.Now.AddDays(-1), DateTimeOffset.Now.AddDays(1));
+        certificado = X509CertificateLoader.LoadPkcs12(c.Export(X509ContentType.Pfx), null);
+        porta.Start();
+    }
+    public void Dispose() { porta.Stop(); certificado.Dispose(); Registro.Pasta = antes; if (Directory.Exists(pasta)) Directory.Delete(pasta, true); }
+
+    Conexao Nova() => new() { NaPorta = ((IPEndPoint)porta.LocalEndpoint).Port };
+    static Task<string> Entrar(Conexao c, string identidade) => c.Entrar(identidade, "127.0.0.1", "eu", Senha, 25, false);
+
+    /// Tudo o que chegou ja decifrado, ate o outro lado fechar.
+    async Task<byte[]> Ouvir()
+    {
+        using var t = await porta.AcceptTcpClientAsync(); using var s = new SslStream(t.GetStream());
+        var m = new MemoryStream();
+        try { await s.AuthenticateAsServerAsync(certificado); await s.CopyToAsync(m); }
+        catch (Exception e) when (e is IOException or AuthenticationException) { }
+        return m.ToArray();
+    }
+    static async Task<(byte Tipo, byte[] D)> Ler(Stream s)
+    {
+        var cab = new byte[5]; await s.ReadExactlyAsync(cab);
+        var d = new byte[BinaryPrimitives.ReadInt32BigEndian(cab.AsSpan(1))]; await s.ReadExactlyAsync(d);
+        return (cab[0], d);
+    }
+    static async Task Mandar(Stream s, byte tipo, byte[] d)
+    {
+        var p = new byte[5 + d.Length]; p[0] = tipo; BinaryPrimitives.WriteInt32BigEndian(p.AsSpan(1), d.Length); d.CopyTo(p, 5);
+        await s.WriteAsync(p);
+    }
+
+    [Fact]
+    public async Task OutroMacNoMesmoEnderecoNaoRecebeNada()
+    {
+        var ouviu = Ouvir();
+        using (var c = Nova()) await Assert.ThrowsAsync<Recusado>(() => Entrar(c, new string('A', 64)));
+        Assert.Empty(await ouviu.WaitAsync(TimeSpan.FromSeconds(10)));
+    }
+
+    [Fact]
+    public async Task PrimeiraVezMostraOCodigoSemMandarNada()
+    {
+        var ouviu = Ouvir();
+        using (var c = Nova()) Assert.Equal(Identidade, (await Assert.ThrowsAsync<MacNovo>(() => Entrar(c, ""))).Identidade);
+        Assert.Empty(await ouviu.WaitAsync(TimeSpan.FromSeconds(10)));
+    }
+
+    [Fact]
+    public async Task QuemNaoCifraNaoRecebeASenha()
+    {
+        var ouviu = Task.Run(async () =>
+        {
+            using var t = await porta.AcceptTcpClientAsync(); var s = t.GetStream(); var m = new MemoryStream(); var b = new byte[4096];
+            m.Write(b, 0, await s.ReadAsync(b));
+            await s.WriteAsync("nao falo TLS\r\n"u8.ToArray());
+            try { await s.CopyToAsync(m); } catch (IOException) { }
+            return m.ToArray();
+        });
+        using (var c = Nova()) await Assert.ThrowsAnyAsync<Exception>(() => Entrar(c, Identidade));
+        Assert.DoesNotContain(Senha, Encoding.Latin1.GetString(await ouviu.WaitAsync(TimeSpan.FromSeconds(10))));
+    }
+
+    /// O contrario dos outros: sem este, eles passariam mesmo que a senha nunca fosse para ninguem. E o arquivo chega inteiro, seja qual for o tamanho dos pedacos.
+    [Fact]
+    public async Task OMacConhecidoRecebeASenhaEOArquivoInteiro()
+    {
+        var mac = Task.Run(async () =>
+        {
+            using var t = await porta.AcceptTcpClientAsync(); using var s = new SslStream(t.GetStream());
+            await s.AuthenticateAsServerAsync(certificado);
+            var (tipo, d) = await Ler(s); Assert.Equal(Msg.Entrar, tipo);
+            var senha = JsonSerializer.Deserialize<Dictionary<string, string>>(d)!["senha"];
+            await Mandar(s, Msg.Resposta, [1]);
+            var m = new MemoryStream(); var tamanhos = new HashSet<int>();
+            while (true)
+            {
+                (tipo, d) = await Ler(s);
+                if (tipo == Msg.ArqDados) { m.Write(d, 4, d.Length - 4); tamanhos.Add(d.Length - 4); await Mandar(s, Msg.ArqAckMac, d[..4]); }
+                if (tipo == Msg.ArqFim) { await Mandar(s, Msg.ArqPronto, d); return (senha, m.ToArray(), tamanhos.Max()); }
+            }
+        });
+        var dados = RandomNumberGenerator.GetBytes(5_000_003);
+        Directory.CreateDirectory(pasta); var arq = Path.Combine(pasta, "a.bin"); File.WriteAllBytes(arq, dados);
+        using var c = Nova();
+        Assert.Equal("", await Entrar(c, Identidade));
+        using var a = new Arquivos(c); var chegou = new TaskCompletionSource(); a.AoChegarNoMac += chegou.SetResult;
+        c.Iniciar(); a.Enviar([arq]);
+        var (veio, bytes, maior) = await mac.WaitAsync(TimeSpan.FromSeconds(30));
+        await chegou.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal(Senha, veio); Assert.Equal(dados, bytes); Assert.InRange(maior, 16 * 1024 + 1, Pedacos.Maior);
+    }
+}

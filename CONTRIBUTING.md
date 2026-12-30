@@ -23,3 +23,17 @@
 **English.** Windows: `dotnet test testes`. Mac: `bash mac/testar.sh` (it builds a separate test copy that accepts any password and listens only on that Mac; never distribute it). The version lives only in `VERSAO`. When a message between the two sides changes format, raise `Atual`/`atual` in `Protocolo`, in `windows/Conexao.cs` and `mac/Protocolo.swift`; new messages the other side can ignore do not need it.
 
 **Português.** Windows: `dotnet test testes`. Mac: `bash mac/testar.sh` (compila uma cópia de teste separada, que aceita qualquer senha e só atende naquele Mac; nunca a distribua). A versão fica só em `VERSAO`. Quando uma mensagem entre os dois lados mudar de formato, aumente `Atual`/`atual` em `Protocolo`, em `windows/Conexao.cs` e `mac/Protocolo.swift`; mensagens novas que o outro lado pode ignorar não precisam disso.
+
+## Publishing a version / Publicar uma versão
+
+**English.**
+1. Set the number in `VERSAO` and in both READMEs, and describe the version in `CHANGELOG.md`.
+2. Once CI passes on `main`: `git tag v0.0.0 && git push origin v0.0.0`, with the right number. GitHub builds the `.exe` and leaves a **draft** release.
+3. On the Mac that holds the certificate, on the same commit: `bash mac/empacotar.sh`. Add the `.pkg` to the draft.
+4. Try both files, then publish the draft. Only then do the apps tell people about it.
+
+**Português.**
+1. Ponha o número em `VERSAO` e nos dois READMEs, e descreva a versão no `CHANGELOG.md`.
+2. Com o CI verde na `main`: `git tag v0.0.0 && git push origin v0.0.0`, com o número certo. O GitHub gera o `.exe` e deixa um **rascunho** de release.
+3. No Mac que tem o certificado, no mesmo commit: `bash mac/empacotar.sh`. Junte o `.pkg` ao rascunho.
+4. Experimente os dois arquivos e publique o rascunho. Só então os apps avisam as pessoas.

@@ -58,6 +58,9 @@ sealed class Config
 {
     public List<Maquina> Maquinas { get; set; } = []; // a mais recente primeiro
     public ModoTema Tema { get; set; }
+    public bool AvisarVersao { get; set; } = true;
+    public DateTime VersaoConsultada { get; set; } // quando se perguntou ao GitHub pela ultima vez
+    public string VersaoVista { get; set; } = "";
     static string Arquivo => Path.Combine(Registro.Pasta, "config.json");
     static string Reserva => Arquivo + ".reserva"; // igual ao principal, para quando ele estragar
     static string Danificado => Arquivo + ".danificado";
@@ -148,8 +151,8 @@ sealed class TelaLogin : Form
     readonly CampoWin endereco = new(), usuario = new(), senha = new(), apelido = new();
     readonly MarcaWin lembrar = new() { Text = T("Lembrar minha senha") };
     readonly ListaWin janela = new(), qualidade = new(), teclas = new(), tema = new(), escala = new();
-    readonly ChaveWin cheia = new(), som = new(), copiar = new(), bloquear = new(), apagar = new();
-    readonly BotaoWin esquecer = new() { Text = T("Remover") }, mostrar = new() { Jeito = Jeito.Sutil }, conectar = new() { Text = T("Conectar"), Jeito = Jeito.Principal };
+    readonly ChaveWin cheia = new(), som = new(), copiar = new(), bloquear = new(), apagar = new(), avisarVersao = new();
+    readonly BotaoWin esquecer = new() { Text = T("Remover") }, mostrar = new() { Jeito = Jeito.Sutil }, novidade = new() { Jeito = Jeito.Sutil, Visible = false }, conectar = new() { Text = T("Conectar"), Jeito = Jeito.Principal };
     readonly AvisoWin aviso = new() { Visible = false };
     readonly Panel rodape = new();
     readonly CartaoWin logon = new();
@@ -193,11 +196,12 @@ sealed class TelaLogin : Form
             Aba(T("Avançado"), new("\uE72E", T("Bloquear ao desconectar"), T("O Mac pede a senha para quem estiver perto dele."), bloquear),
                 new("\uE7E8", T("Apagar o monitor do Mac"), T("Fica preto enquanto você usa daqui."), apagar),
                 new("\uE793", T("Tema do aplicativo"), T("Claro ou escuro."), tema),
+                new("\uE895", T("Avisar de versão nova"), T("Pergunta ao GitHub uma vez por dia. Só avisa."), avisarVersao),
                 new("\uE74D", T("Remover este computador"), T("Apaga o endereço, a senha e as opções salvas."), esquecer)),
         ];
         foreach (var a in abas) Controls.Add(a.Botao);
         foreach (var a in abas) Controls.Add(a.Pagina);
-        rodape.Controls.Add(mostrar); rodape.Controls.Add(conectar);
+        rodape.Controls.Add(mostrar); rodape.Controls.Add(novidade); rodape.Controls.Add(conectar);
         rodape.Paint += (_, e) => { using var p = new Pen(Tema.Linha); e.Graphics.DrawLine(p, 0, 0, rodape.Width, 0); };
         Controls.Add(aviso); Controls.Add(rodape);
         AcceptButton = conectar;
@@ -209,6 +213,9 @@ sealed class TelaLogin : Form
         foreach (var (nome, v) in new[] { ("Igual ao Windows", ModoTema.Windows), ("Claro", ModoTema.Claro), ("Escuro", ModoTema.Escuro) }) tema.Items.Add(new Opcao<ModoTema>(T(nome), v));
         tema.SelectedItem = tema.Items.Cast<Opcao<ModoTema>>().FirstOrDefault(o => o.Valor == cfg.Tema) ?? tema.Items[0];
         tema.SelectedIndexChanged += (_, _) => { cfg = Config.Ler(); cfg.Tema = Tema.Modo = ((Opcao<ModoTema>)tema.SelectedItem!).Valor; cfg.Gravar(); };
+        avisarVersao.Checked = cfg.AvisarVersao;
+        avisarVersao.CheckedChanged += async (_, _) => { cfg = Config.Ler(); cfg.AvisarVersao = avisarVersao.Checked; cfg.Gravar(); await VerVersao(); };
+        novidade.Click += (_, _) => Novidade.AbrirPagina();
         janela.SelectedIndexChanged += (_, _) =>
         {
             var v = (janela.SelectedItem as Opcao<string>)?.Valor;
@@ -231,6 +238,7 @@ sealed class TelaLogin : Form
         {
             Focar();
             MostrarRecentes();
+            _ = VerVersao();
             if (direto != null && Achar(direto) != null && senha.Text != "") await Conectar();
         };
         Tema.Mudou += Pintar;
@@ -289,7 +297,7 @@ sealed class TelaLogin : Form
             Font = fNormal;
             foreach (var a in abas) { a.Botao.Font = fNormal; a.Botao.Forte = fForte; foreach (var c in a.Cartoes) { c.Font = fNormal; c.Pequena = fPequena; if (c.Controle != null) c.Controle.Font = fNormal; if (c.Controle is CampoWin t) t.Caixa.Font = fNormal; } }
             foreach (var (c, n) in campos) { c.Font = c.Caixa.Font = n.Font = fNormal; }
-            foreach (var c in new Control[] { lembrar, mostrar, conectar, aviso }) c.Font = fNormal;
+            foreach (var c in new Control[] { lembrar, mostrar, novidade, conectar, aviso }) c.Font = fNormal;
             foreach (var f in velhas) f.Dispose();
         }
         int largo = E(560), m = E(28), util = largo - 2 * m, x = E(16);
@@ -331,6 +339,7 @@ sealed class TelaLogin : Form
         int lc = Math.Max(E(130), conectar.Ideal);
         conectar.SetBounds(largo - m - lc, E(17), lc, E(34));
         mostrar.SetBounds(E(16), E(17), mostrar.Ideal, E(34));
+        novidade.SetBounds(conectar.Left - E(8) - novidade.Ideal, E(17), novidade.Ideal, E(34));
         ClientSize = new Size(largo, rodape.Bottom);
         ResumeLayout(true);
         Invalidate(true);
@@ -392,6 +401,15 @@ sealed class TelaLogin : Form
     {
         abas[0].Botao.Checked = true;
         (endereco.Text == "" ? endereco.Caixa : usuario.Text == "" ? usuario.Caixa : senha.Text == "" ? senha.Caixa : (Control)conectar).Focus();
+    }
+    /// Num canto do rodape, sem interromper ninguem.
+    async Task VerVersao()
+    {
+        var v = await Novidade.Procurar(Protocolo.Versao, DateTime.UtcNow, Novidade.PerguntarAoGitHub);
+        if (IsDisposed) return;
+        novidade.Text = v == null ? "" : T("Versão {0} disponível", v);
+        novidade.Visible = v != null;
+        Arrumar();
     }
     void Avisar(string t) { aviso.Text = t; Arrumar(); }
     void MostrarOpcoes(bool sim)

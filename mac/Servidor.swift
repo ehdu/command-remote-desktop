@@ -82,7 +82,7 @@ final class Servidor {
         log("nao colou pelo menu: \(motivo)")
         enviar(Msg.arqErro, Data(Idioma.aviso("A cópia chegou ao Mac. Agora é só colar de novo.").utf8))
     }
-    private lazy var arquivos = Transferencias { [unowned self] t, d in fila.async { self.enviar(t, d) } }
+    private lazy var arquivos = Transferencias { [unowned self] t, d in fila.async { self.enviarArquivo(t, d) } }
     private var escuta: NWListener?
     private var ipAtual: String?, identidade: sec_identity_t?
     private var cliente: NWConnection?
@@ -93,7 +93,7 @@ final class Servidor {
     private var querCopiar = true, querBloquear = false, querApagar = false, apagado = false, saiuDeProposito = false
     private var pausado = false // a janela no Windows esta minimizada: som e conexao seguem, imagem nao
     // Imagem espera aqui, e nao dentro da conexao: assim som, cursor e respostas passam na frente dela.
-    private var imagens: [Data] = [], saindo = false
+    private var saida = FilaDeSaida(), saindo = false
     private var ultimoCursor = Data()
     private var falhas: [String: [Date]] = [:], jaEntraram: Set<String> = []
     private var timers: [DispatchSourceTimer] = []
@@ -123,7 +123,7 @@ final class Servidor {
         fila.async { [self] in
             video.podeEnviar = { [unowned self] in
                 guard cliente != nil, !pausado else { return false }
-                return ritmo.podeEnviar(esperandoSair: !imagens.isEmpty)
+                return ritmo.podeEnviar(esperandoSair: saida.temImagem)
             }
             video.aoComprimir = { [unowned self] chave, dados in
                 ritmo.saiu(dados.count)
@@ -398,8 +398,8 @@ final class Servidor {
         atividade = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .latencyCritical], reason: "Command Remote Desktop conectado")
         log("conectado: \(c.endpoint)")
         aoMudar(.conectado)
-        video.mudarLimite(maxMbps)
-        pausado = false; imagens = []; saindo = false
+        video.mudarLimite(maxMbps, comecar: true)
+        pausado = false; saida = FilaDeSaida(); saindo = false
         ritmo.recomecar()
         prepararTela(tela)
     }
@@ -584,13 +584,20 @@ final class Servidor {
 
     private func enviarImagem(_ tipo: UInt8, _ d: Data) {
         guard cliente != nil else { return }
-        imagens.append(pacote(tipo, d))
+        saida.imagem(pacote(tipo, d))
+        escoar()
+    }
+    /// So o conteudo espera a vez, com o fim e o erro que vem depois dele: o Windows conta com essa ordem. Aviso de copia e confirmacao vao direto.
+    private func enviarArquivo(_ tipo: UInt8, _ d: Data) {
+        guard [Msg.arqDadosMac, Msg.arqFimMac, Msg.arqErro].contains(tipo) else { enviar(tipo, d); return }
+        guard cliente != nil else { return }
+        saida.arquivo(pacote(tipo, d))
         escoar()
     }
     private func escoar() {
-        guard !saindo, let c = cliente, !imagens.isEmpty else { return }
+        guard !saindo, let c = cliente, let p = saida.tirar() else { return }
         saindo = true
-        c.send(content: imagens.removeFirst(), completion: .contentProcessed { [weak self, weak c] e in
+        c.send(content: p, completion: .contentProcessed { [weak self, weak c] e in
             guard let self, let c else { return }
             if e != nil { c.cancel(); return }
             guard c === self.cliente else { return }

@@ -12,7 +12,7 @@
 
 O Command Remote Desktop tem duas partes: um app pequeno no **Mac** que você quer acessar e um único `.exe` no **Windows** que está na sua frente. Os dois conversam direto e cifrado, na rede de casa ou por uma VPN sua, como o [Tailscale](https://tailscale.com). O app não pede conta; o Tailscale, se você usar, tem a dele.
 
-> **Situação: no começo (0.0.19).** Testado em poucas máquinas.
+> **Situação: no começo (0.0.21).** Testado em poucas máquinas.
 
 ## O que faz
 
@@ -39,6 +39,7 @@ O Command Remote Desktop tem duas partes: um app pequeno no **Mac** que você qu
 
 **Conforto**
 - Reconecta sozinha depois de uma queda
+- Avisa quando há uma versão nova, sem instalar nada. Dá para desligar
 - Guarda vários Macs, cada um com o seu nome e as suas opções
 - Português, inglês e espanhol, conforme o idioma do seu Windows e do seu Mac
 - No Mac, fica na barra de menus; o ícone do Dock pode sumir ou ficar fixo
@@ -161,6 +162,7 @@ Com o app fixado na barra de tarefas, clique nele com o botão direito para ver 
 | Avançado | Bloquear ao desconectar | Bloqueia o Mac quando você desconecta |
 | | Apagar o monitor do Mac | Deixa o monitor preto enquanto você usa |
 | | Tema do aplicativo | Igual ao Windows, claro ou escuro |
+| | Avisar de versão nova | Pergunta ao GitHub uma vez por dia e mostra um link. Não instala nada |
 
 ## Quando não há ninguém perto do Mac
 

@@ -18,6 +18,7 @@
 - The black monitor does not disable the Mac's keyboard and mouse. Someone sitting there can still type.
 - While you are disconnected, the Mac keeps a small, heavily blurred picture of your desktop in memory, shown while the next connection opens. It is sent only after the password is accepted.
 - If you asked to lock the Mac on disconnect, it is also locked when the Mac app quits during a session. If the app crashes, the screen stays open until macOS reopens the app, normally within seconds, and the app then locks it.
+- Once a day, the Windows app asks GitHub for the number of the latest version. Like any website, GitHub sees your IP address; nothing about you or your Macs is sent. You can turn it off under Advanced.
 - The virtual display, the immediate lock and the loading of the Mac's identity use private or undocumented macOS functions.
 - The files do not have Apple's or Microsoft's signatures yet. Apple's will be added; it is on hold only because of its cost. Until then, download only from this repository's Releases page and compare the SHA-256.
 
@@ -41,6 +42,7 @@
 - O monitor preto não desliga o teclado e o mouse do Mac. Quem estiver lá ainda pode digitar.
 - Enquanto você está desconectado, o Mac guarda na memória uma imagem pequena e bem desfocada da sua mesa, que aparece enquanto a próxima conexão abre. Ela só é enviada depois que a senha é aceita.
 - Se você pediu para bloquear o Mac ao desconectar, ele também é bloqueado quando o app do Mac é fechado no meio de uma sessão. Se o app cair, a tela fica aberta até o macOS reabri-lo, normalmente em segundos, e aí ele bloqueia.
+- Uma vez por dia, o app do Windows pergunta ao GitHub o número da versão mais recente. Como qualquer site, o GitHub vê o seu endereço IP; nada sobre você ou os seus Macs é enviado. Dá para desligar em Avançado.
 - A tela virtual, o bloqueio imediato e a abertura da identidade do Mac usam funções privadas ou não documentadas do macOS.
 - Os arquivos ainda não têm as assinaturas da Apple e da Microsoft. A da Apple vai ser feita e só está parada pelo custo. Até lá, baixe só da página de Releases deste repositório e compare o SHA-256.
 

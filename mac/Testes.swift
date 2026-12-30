@@ -31,6 +31,43 @@ private final class RedeSimulada {
     func mostrar(_ nome: String) { print("rede \(nome): \(media / 1000)k, \(enviados) quadros, atraso ate \(Int(atraso * 1000))ms") }
 }
 
+private func testarSaida(_ confere: (String, Bool) -> Void) {
+    func sai(_ entra: String) -> String {
+        var f = FilaDeSaida(), s = ""
+        for c in entra { if c.isNumber { f.imagem(Data(String(c).utf8)) } else { f.arquivo(Data(String(c).utf8)) } }
+        while let p = f.tirar() { s += String(decoding: p, as: UTF8.self) }
+        return s
+    }
+    confere("imagem passa na frente dos arquivos", sai("ab12") == "12ab")
+    confere("muita imagem nao para a copia", sai("ab123456789") == "1234a5678b9")
+    /// Copia de 20 s por uma rede de mentira: quanto a fila atrasa os outros, em segundos, e quanto da rede foi usado.
+    func copiar(_ cabe: Double, _ ida: Double) -> (fila: Double, uso: Double, tamanho: Int) {
+        let p = Pedacos(); var voo: [Double] = [], agora = 0.0, livre = 0.0, bits = 0.0, fila = 0.0
+        while agora < 20 {
+            while voo.count < Pedacos.janela {
+                let b = Double(p.tamanho * 8); p.saiu(agora)
+                livre = max(livre, agora) + b / cabe; voo.append(livre + ida)
+                if agora > 10 { bits += b; fila = max(fila, livre - agora) }
+            }
+            agora = voo.removeFirst(); p.chegou(agora)
+        }
+        return (fila, bits / 10 / cabe, p.tamanho)
+    }
+    let lenta = copiar(10e6, 0.04), casa = copiar(900e6, 0.002)
+    confere("rede lenta usa pedacos pequenos", lenta.fila < 0.35 && lenta.uso > 0.9)
+    confere("rede de casa usa o maior pedaco", casa.tamanho == Pedacos.maior && casa.uso > 0.9)
+}
+
+/// O Windows muda o teto no meio da sessao, quando a rede piora ou melhora.
+private func testarLimite(_ confere: (String, Bool) -> Void) {
+    let v = Video(fila: DispatchQueue(label: "teste"))
+    v.mudarLimite(6, comecar: true); confere("comeca dentro do limite", v.bitrate == 6_000_000)
+    v.mudarLimite(80, comecar: true); confere("comeca no valor inicial", v.bitrate == 20_000_000)
+    v.mudarBitrate(3_000_000); v.mudarLimite(12); confere("baixar o limite nao sobe a qualidade", v.bitrate == 3_000_000)
+    v.mudarLimite(2); confere("limite menor vale na hora", v.bitrate == 2_000_000)
+    v.mudarLimite(80); v.mudarBitrate(50_000_000); v.mudarLimite(80); confere("subir o limite nao derruba a qualidade", v.bitrate == 50_000_000)
+}
+
 private func testarRitmo(_ confere: (String, Bool) -> Void) {
     let casa = RedeSimulada(1e9, 0.002)
     casa.rodar(30); casa.rodar(10); casa.mostrar("de casa")
@@ -138,6 +175,8 @@ func rodarTestes() {
         confere("idioma", Idioma.preferido(["pt-BR", "en"]) == "pt" && Idioma.preferido(["fr-FR", "es-419", "en"]) == "es" && Idioma.preferido(["en-US"]) == "en" && Idioma.preferido(["fr-FR"]) == "en" && Idioma.preferido([]) == "en")
         for t in ["Conexão", "Ajustes", "Sobre", "Permissões", "Janela", "Ocultar o ícone do Dock", "O app fica só na barra de menus.", "Já ligou a chave da tela? O macOS só confirma depois de reabrir o app.", "Sem ninguém por perto", "Idioma", "Segue o idioma do Mac.", "Trocar", "Mostrar o registro no Finder", "O que o app anotou, para descobrir problemas.", "Permitir conexões", "Acesso remoto desligado", "O acesso remoto foi desligado neste Mac.", "Desligar o acesso remoto?", "Há alguém conectado. A sessão será encerrada, e só dá para ligar de novo neste Mac.", "Desligar", "Fechar", "Versão", "Falta liberar permissões", "Pronto para conectar", "Sair e perder o acesso a este Mac?", "A conexão cai na hora, e ninguém entra de longe até alguém abrir o app na frente deste Mac. Para só encerrar a sessão, feche a janela no Windows.", "Sair mesmo assim"] { confere("traducao de \(t)", Idioma.textos[t] != nil) }
         testarRitmo(confere)
+        testarLimite(confere)
+        testarSaida(confere)
         print("unidades testadas, erros: \(ruins)")
         exit(ruins == 0 ? 0 : 1)
     }

@@ -109,11 +109,9 @@ final class Entrada {
         IOHIDSetModifierLockState(hid, Int32(kIOHIDCapsLockState), caps)
     }
 
-    // Tela bloqueada: o que foi digitado e comparado com a senha do login, e so o sim/nao vai para o registro.
     // A senha fica so na memoria, enquanto ha alguem conectado.
     var senhaDoLogin: [UInt16] = []
     private var desbloqueando = false
-    private var digitado: [UInt16] = []
     var bloqueada: () -> Bool = { (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool ?? false }
 
     private func pronto(_ l: UInt16) {
@@ -131,7 +129,7 @@ final class Entrada {
         desbloqueando = true
         let inicio = ProcessInfo.processInfo.systemUptime
         func acabar(_ vez: Int) {
-            desbloqueando = false; digitado = []
+            desbloqueando = false
             log("desbloqueio automatico: \(bloqueada() ? "falhou" : "ok") tentativas=\(vez) em \(Int((ProcessInfo.processInfo.systemUptime - inicio) * 1000))ms")
             fim()
         }
@@ -164,7 +162,6 @@ final class Entrada {
                 let c = String(u), troca = c == c.lowercased() ? c.uppercased() : c.lowercased()
                 if troca.utf16.count == 1 { l = troca.utf16.first! }
             }
-            digitado.append(l)
             pronto(l)
         }
     }
@@ -210,15 +207,7 @@ final class Entrada {
         if apertou {
             if desbloqueando { return }
             if Self.modificadores[codigo] != nil && teclas.contains(codigo) { return } // o Windows repete o Shift segurado; teclado de Mac, nao
-            if [56, 60, 58, 61, 36, 76, 51, 53].contains(codigo), bloqueada() {
-                switch codigo {
-                case 36, 76:
-                    digitado = []
-                case 51: _ = digitado.popLast()
-                case 53: digitado = []
-                default: return
-                }
-            }
+            if [56, 60, 58, 61].contains(codigo), bloqueada() { return } // la, Shift e Option simulados mexem no campo da senha
             tecla(codigo, true)
             return
         }
@@ -244,7 +233,7 @@ final class Entrada {
     /// Ao desconectar, nada pode ficar preso.
     func soltarTudo() {
         IOHIDGetModifierLockState(hid, Int32(kIOHIDCapsLockState), &caps)
-        trocadas = [:]; digitado = []; senhaDoLogin = []; desbloqueando = false
+        trocadas = [:]; senhaDoLogin = []; desbloqueando = false
         for t in teclas { tecla(t, false) }
         for b in botoes { botao(b, false) }
     }

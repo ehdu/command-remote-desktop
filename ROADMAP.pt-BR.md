@@ -17,6 +17,7 @@
 - [ ] Acordar um Mac em repouso
 - [ ] Mais idiomas
 - [ ] App do Windows assinado, por um programa gratuito para código aberto
+- [ ] Instalação pelo `winget` e prova de onde cada arquivo foi gerado, quando o repositório for público
 - [ ] Atualização automática, depois das assinaturas
 
 ## Compromisso: a assinatura da Apple
@@ -29,6 +30,7 @@ Isso vai ser feito. Ainda não foi por um único motivo: custo. A Apple cobra US
 - Microfone do PC no Mac
 
 ## Feito
+- [x] O app do Windows avisa quando há uma versão nova
 - [x] O Mac é bloqueado mesmo se o app dele fechar ou cair no meio de uma sessão
 - [x] A lista de Macs resiste a um arquivo estragado, e o vídeo volta depois de a placa reiniciar
 - [x] Testes automáticos dos dois lados, uma versão só e aviso quando um lado é antigo demais

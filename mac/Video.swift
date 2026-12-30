@@ -33,9 +33,10 @@ final class Video: NSObject, SCStreamOutput, SCStreamDelegate {
 
     /// Teto escolhido por quem conectou.
     private(set) var limite = BITRATE_MAX
-    func mudarLimite(_ mbps: Int) {
+    /// `comecar`: conexao nova, ainda sem medida da rede. No meio da sessao so o teto muda: voltar ao valor inicial subiria a qualidade numa rede cheia.
+    func mudarLimite(_ mbps: Int, comecar: Bool = false) {
         limite = min(max(mbps * 1_000_000, BITRATE_MIN), BITRATE_MAX)
-        mudarBitrate(min(20_000_000, limite))
+        mudarBitrate(comecar ? 20_000_000 : bitrate)
     }
 
     /// O que a pessoa via por ultimo; nada, se ainda era a tela de bloqueio.

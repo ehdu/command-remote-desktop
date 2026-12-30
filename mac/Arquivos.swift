@@ -21,6 +21,8 @@ final class Transferencias {
     private var oferta: (lista: ListaArq, urls: [URL])?
     private var proximaOferta: UInt32 = 1
     private var env: (o: (lista: ListaArq, urls: [URL]), id: UInt32, i: Int, h: FileHandle?, falta: Int64, voo: Int)?
+    private var pedacos = Pedacos() // da copia que esta indo
+    private var agora: Double { ProcessInfo.processInfo.systemUptime }
 
     init(enviar: @escaping (UInt8, Data) -> Void) {
         self.enviar = enviar
@@ -46,11 +48,11 @@ final class Transferencias {
         case Msg.arqInicio: comecar(d)
         case Msg.arqDados where d.count >= 4: gravar(d.u32(0), d.dropFirst(4))
         case Msg.arqFim where d.count == 4: terminar(d.u32(0))
-        case Msg.arqAck where d.count == 4: if env?.id == d.u32(0) { env!.voo -= 1; bombear() }
+        case Msg.arqAck where d.count == 4: if env?.id == d.u32(0) { pedacos.chegou(agora); env!.voo -= 1; bombear() }
         case Msg.arqPedir where d.count == 4:
             guard let o = oferta, o.lista.id == d.u32(0) else { erro(Idioma.aviso("Esses arquivos não estão mais copiados no Mac.")); return }
             try? env?.h?.close()
-            env = (o, o.lista.id, -1, nil, 0, 0)
+            env = (o, o.lista.id, -1, nil, 0, 0); pedacos = Pedacos()
             bombear()
         case Msg.arqCancelar:
             try? env?.h?.close(); env = nil
@@ -164,7 +166,7 @@ final class Transferencias {
 
     private func bombear() {
         do {
-            while var e = env, e.voo < 8 {
+            while var e = env, e.voo < Pedacos.janela {
                 let o = e.o // a copia que pediram, mesmo que ja tenham copiado outra coisa
                 while e.falta == 0 {
                     try e.h?.close(); e.h = nil
@@ -173,10 +175,11 @@ final class Transferencias {
                     let item = o.lista.itens[e.i]
                     if !item.pasta && item.tam > 0 { e.h = try FileHandle(forReadingFrom: o.urls[e.i]); e.falta = item.tam }
                 }
-                guard let b = try e.h?.read(upToCount: Int(min(e.falta, 131_072))), !b.isEmpty else { throw CocoaError(.fileReadCorruptFile) }
+                guard let b = try e.h?.read(upToCount: Int(min(e.falta, Int64(pedacos.tamanho)))), !b.isEmpty else { throw CocoaError(.fileReadCorruptFile) }
                 e.falta -= Int64(b.count)
                 e.voo += 1
                 env = e
+                pedacos.saiu(agora)
                 enviar(Msg.arqDadosMac, id4(e.id) + b)
             }
         } catch { try? env?.h?.close(); env = nil; erro(Idioma.aviso("Falha ao ler no Mac:") + " \(error.localizedDescription)") }

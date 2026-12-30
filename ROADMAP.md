@@ -17,6 +17,7 @@ An order of intent, not a promise of dates. Have an opinion? Open an issue.
 - [ ] Wake a sleeping Mac
 - [ ] More languages
 - [ ] Signed Windows app, through a free programme for open source
+- [ ] Installation with `winget`, and proof of where each download was built, once the repository is public
 - [ ] Automatic updates, after the signatures
 
 ## Committed: the Apple signature
@@ -29,6 +30,7 @@ This will be done. It is not done now for one reason only: cost. Apple charges U
 - Microphone from the PC to the Mac
 
 ## Done
+- [x] The Windows app tells you when there is a new version
 - [x] The Mac is locked even if its app quits or crashes during a session
 - [x] The list of Macs survives a damaged file, and video comes back after the graphics card resets
 - [x] Automatic tests on both sides, a single version number and a warning when one side is too old

@@ -49,7 +49,9 @@ sealed class Conexao : IDisposable
 {
     public const int Porta = 25250;
     readonly TcpClient tcp = new() { NoDelay = true };
-    readonly BlockingCollection<byte[]> saida = new();
+    readonly FilaDeSaida saida = new();
+    /// So os testes mudam a porta.
+    public int NaPorta { get; init; } = Porta;
     Stream rede = null!;
     int fechada;
     long ultimoSinal = Environment.TickCount64;
@@ -77,7 +79,7 @@ sealed class Conexao : IDisposable
         {
             ip = IPAddress.TryParse(endereco, out var direto) ? direto
                 : (await Dns.GetHostAddressesAsync(endereco, limite.Token)).OrderBy(a => a.AddressFamily == AddressFamily.InterNetwork ? 0 : 1).First();
-            await tcp.ConnectAsync(ip, Porta, limite.Token);
+            await tcp.ConnectAsync(ip, NaPorta, limite.Token);
             var tls = new SslStream(tcp.GetStream());
             rede = tls;
             // Nao ha autoridade que assine: vale a impressao que a pessoa conferiu, inteira, e mais nada.
@@ -188,7 +190,7 @@ sealed class Conexao : IDisposable
 
     void Escrever()
     {
-        try { foreach (var p in saida.GetConsumingEnumerable()) rede.Write(p); }
+        try { while (saida.Tirar() is { } p) rede.Write(p); }
         catch (Exception) { Cair(T("A conexão com o Mac caiu.")); }
     }
 
@@ -213,7 +215,7 @@ sealed class Conexao : IDisposable
     {
         if (Interlocked.Exchange(ref fechada, 1) != 0) return;
         tcp.Close();
-        saida.CompleteAdding();
+        saida.Fechar();
         Registro.Escrever("caiu: " + motivo);
         AoCair?.Invoke(motivo, definitivo);
     }
@@ -230,7 +232,7 @@ sealed class Conexao : IDisposable
     public void Enviar(byte tipo, ReadOnlySpan<byte> d)
     {
         if (fechada != 0) return;
-        try { saida.Add(Pacote(tipo, d)); } catch (InvalidOperationException) { }
+        saida.Por(tipo, Pacote(tipo, d));
     }
 
     static void P(Span<byte> d, int i, ushort v) => BinaryPrimitives.WriteUInt16BigEndian(d[i..], v);
@@ -270,7 +272,7 @@ sealed class Conexao : IDisposable
     {
         if (fechada != 0) return;
         Enviar(Msg.Sair, default);
-        saida.CompleteAdding();
+        saida.Fechar(largarArquivos: true);
         escritor?.Join(700);
     }
 
@@ -278,6 +280,6 @@ sealed class Conexao : IDisposable
     {
         if (Interlocked.Exchange(ref fechada, 1) != 0) return;
         tcp.Close();
-        saida.CompleteAdding();
+        saida.Fechar();
     }
 }

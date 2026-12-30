@@ -17,7 +17,8 @@ sealed class Arquivos : IDisposable
 {
     public static readonly string Raiz = Path.Combine(Path.GetTempPath(), "CommandRemoteDesktop");
     readonly Conexao con;
-    readonly SemaphoreSlim janela = new(8);
+    readonly SemaphoreSlim janela = new(Pedacos.Janela);
+    volatile Pedacos? pedacos; // da copia que esta indo
     CancellationTokenSource? enviando;
     uint proximo = 1;
 
@@ -47,6 +48,7 @@ sealed class Arquivos : IDisposable
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 
+    static double Agora => System.Diagnostics.Stopwatch.GetTimestamp() * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
     static byte[] Id(uint v) { var d = new byte[4]; BinaryPrimitives.WriteUInt32BigEndian(d, v); return d; }
 
     void Tratar(byte tipo, byte[] d)
@@ -72,7 +74,7 @@ sealed class Arquivos : IDisposable
                         baixando = false;
                         AoChegarNoWindows?.Invoke(oferta.itens.Where(i => !i.nome.Contains('/')).Select(i => Destino(i.nome)).ToList(), oferta.imagem);
                         break;
-                    case Msg.ArqAckMac: try { janela.Release(); } catch (SemaphoreFullException) { } break;
+                    case Msg.ArqAckMac: if (id == ultimoId) pedacos?.Chegou(Agora); try { janela.Release(); } catch (SemaphoreFullException) { } break;
                     case Msg.ArqPronto when id == ultimoId: ultimoId = 0; Interlocked.Exchange(ref esperaAte, 0); AoChegarNoMac?.Invoke(); break;
                     case Msg.ArqErro when fluxo?.Limpou() == true: break;
                     case Msg.ArqErro: fluxo?.Quebrar(); Interlocked.Exchange(ref esperaAte, 0); enviando?.Cancel(); FecharDownload(); AoFalhar?.Invoke(Encoding.UTF8.GetString(d)); break;
@@ -226,11 +228,12 @@ sealed class Arquivos : IDisposable
                 foreach (var c in caminhos) Somar(c, Path.GetFileName(c.TrimEnd('\\')) is { Length: > 0 } n ? n : T("Disco") + " " + c[0]);
                 var lista = new ListaArq(proximo++, itens, imagem);
                 var id = Id(lista.id);
-                while (janela.CurrentCount < 8) janela.Release();
-                lock (trava) ultimoId = lista.id;
+                while (janela.CurrentCount < Pedacos.Janela) janela.Release();
+                var ritmo = new Pedacos();
+                lock (trava) { ultimoId = lista.id; pedacos = ritmo; }
                 con.Enviar(Msg.ArqInicio, JsonSerializer.SerializeToUtf8Bytes(lista));
                 long feito = 0, total = lista.Total;
-                var buf = new byte[4 + 131072];
+                var buf = new byte[4 + Pedacos.Maior];
                 id.CopyTo(buf, 0);
                 for (int i = 0; i < itens.Count; i++)
                 {
@@ -239,8 +242,9 @@ sealed class Arquivos : IDisposable
                     for (long resta = itens[i].tam; resta > 0;)
                     {
                         await janela.WaitAsync(cts.Token);
-                        int n = await f.ReadAsync(buf.AsMemory(4, (int)Math.Min(resta, 131072)), cts.Token);
+                        int n = await f.ReadAsync(buf.AsMemory(4, (int)Math.Min(resta, ritmo.Tamanho)), cts.Token);
                         if (n == 0) throw new IOException(T("o arquivo mudou durante a cópia"));
+                        ritmo.Saiu(Agora);
                         con.Enviar(Msg.ArqDados, buf.AsSpan(0, 4 + n));
                         resta -= n; feito += n;
                         AoAndar?.Invoke(T("Enviando para o Mac"), feito, total);

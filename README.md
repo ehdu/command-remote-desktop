@@ -12,7 +12,7 @@
 
 Command Remote Desktop has two parts: a small app on the **Mac** you want to reach, and a single `.exe` on the **Windows** PC in front of you. They talk directly and encrypted, on your home network or over a VPN of yours such as [Tailscale](https://tailscale.com). The app needs no account; Tailscale, if you use it, has its own.
 
-> **Status: early (0.0.19).** Tested on few machines.
+> **Status: early (0.0.21).** Tested on few machines.
 
 ## Features
 
@@ -39,6 +39,7 @@ Command Remote Desktop has two parts: a small app on the **Mac** you want to rea
 
 **Comfort**
 - Reconnects by itself after a network drop
+- Tells you when there is a new version, without installing anything. Can be turned off
 - Remembers several Macs, each with its own name and options
 - English, Portuguese and Spanish, following the language of your Windows and of your Mac
 - On the Mac, it lives in the menu bar; the Dock icon can hide or stay
@@ -161,6 +162,7 @@ With the app pinned to the taskbar, right-click it to see your recent Macs. One 
 | Advanced | Lock when I disconnect | Lock the Mac when you disconnect |
 | | Black out the Mac's monitor | Keep it black while you use the Mac |
 | | App theme | Same as Windows, light or dark |
+| | Tell me about new versions | Asks GitHub once a day and shows a link. Installs nothing |
 
 ## Using a Mac that nobody is near
 

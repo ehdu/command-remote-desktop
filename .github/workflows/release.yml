@@ -1,0 +1,38 @@
+# Uma tag vX.Y.Z gera um RASCUNHO de release com o .exe. O .pkg e juntado a mao: ele leva um certificado que fica so no Mac de quem publica.
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  rascunho:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - name: Conferir versao e separar as notas
+        run: ./.github/notas.ps1 -Tag $env:GITHUB_REF_NAME -Saida "$PWD/notas.md"
+      - name: Testes
+        run: dotnet test testes -c Release --filter "precisa!=placa"
+      - name: Gerar o .exe
+        run: ./windows/publicar.ps1 -Saida saida
+      # Prova de que o .exe saiu deste codigo. O GitHub so oferece isto de graca a repositorio publico.
+      - name: Atestado de origem
+        if: ${{ !github.event.repository.private }}
+        uses: actions/attest-build-provenance@v3
+        with:
+          subject-path: saida/*.exe
+      - name: Criar o rascunho
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create $env:GITHUB_REF_NAME "saida/Command Remote Desktop Connection.exe" --draft --verify-tag --title "Command Remote Desktop $($env:GITHUB_REF_NAME.TrimStart('v'))" --notes-file notas.md
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
