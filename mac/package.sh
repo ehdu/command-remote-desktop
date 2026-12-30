@@ -3,6 +3,8 @@
 # It does not have Apple's paid signature: the first time, allow it in Settings > Privacy & Security.
 set -euo pipefail
 cd "$(dirname "$0")"
+# With Windows line endings the installer's scripts do not run, and the installation fails halfway.
+if grep -l $'\r' package/preinstall package/postinstall; then echo "ERROR: Windows line endings"; exit 1; fi
 bash create-certificate.sh
 bash build.sh
 APP="build.noindex/Command Remote Desktop.app"; P=build.noindex/package; V=$(plutil -extract CFBundleShortVersionString raw "$APP/Contents/Info.plist")
