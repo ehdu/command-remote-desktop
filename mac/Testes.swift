@@ -181,6 +181,17 @@ func rodarTestes() {
     if CommandLine.arguments.contains("unidades") {
         var ruins = 0
         func confere(_ nome: String, _ ok: Bool) { if !ok { ruins += 1; print("ERRO", nome) } }
+        confere("conta sem diferenciar maiusculas", mesmaConta(" Ana.Silva ", "ana.silva") && !mesmaConta("ana.silv", "ana.silva") && !mesmaConta("", "ana.silva"))
+        confere("registro em uma linha", umaLinha("a\nb\r\u{2028}c\u{1b}é") == "a b  c é")
+        let reg = FileManager.default.temporaryDirectory.appendingPathComponent("command-remote-teste-registro-\(getpid())")
+        let cheio = (1...1000).map { "linha \($0)\n" }.joined()
+        try! cheio.write(to: reg, atomically: true, encoding: .utf8)
+        Servico.apararRegistro(reg, maximo: 100_000, fica: 100); confere("registro pequeno nao muda", (try? String(contentsOf: reg, encoding: .utf8)) == cheio)
+        let aberto = open(reg.path, O_WRONLY | O_APPEND) // como o launchd deixa
+        Servico.apararRegistro(reg, maximo: 5000, fica: 100); write(aberto, "depois\n", 7); close(aberto)
+        let ficou = ((try? String(contentsOf: reg, encoding: .utf8)) ?? "").split(separator: "\n")
+        confere("registro grande guarda so o fim, em linhas inteiras", ficou.count < 12 && ficou.first?.hasPrefix("linha 99") == true && ficou.suffix(2) == ["linha 1000", "depois"])
+        try? FileManager.default.removeItem(at: reg)
         Pendencia.limpar(); confere("sem marca", !Pendencia.existe)
         Pendencia.marcar(); confere("com marca", Pendencia.existe)
         Pendencia.limpar(); confere("marca limpa", !Pendencia.existe)

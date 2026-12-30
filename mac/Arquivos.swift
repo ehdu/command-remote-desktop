@@ -96,12 +96,15 @@ final class Transferencias {
         let pasta = raiz.appendingPathComponent(UUID().uuidString, isDirectory: true)
         do {
             try fm.createDirectory(at: pasta, withIntermediateDirectories: true)
+            var total: Int64 = 0
             for i in l.itens {
                 let partes = i.nome.split(separator: "/", omittingEmptySubsequences: false)
                 guard i.tam >= 0, !partes.isEmpty, !partes.contains(where: { $0.isEmpty || $0 == "." || $0 == ".." || $0.contains("\0") }) else { try? fm.removeItem(at: pasta); erro(Idioma.aviso("Nome de arquivo inválido.")); return }
+                let (soma, estourou) = total.addingReportingOverflow(i.tam)
+                total = estourou ? .max : soma // tamanho absurdo: cai no "nao ha espaco", em vez de derrubar o app
             }
             let livre = (try? raiz.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]))?.volumeAvailableCapacityForImportantUsage ?? .max
-            guard l.itens.reduce(0, { $0 + $1.tam }) < livre else { try? fm.removeItem(at: pasta); erro(Idioma.aviso("Não há espaço no Mac.")); return }
+            guard total < livre else { try? fm.removeItem(at: pasta); erro(Idioma.aviso("Não há espaço no Mac.")); return }
             rec = (l, pasta, -1, 0, nil)
             try avancar()
         } catch { largar(); erro(error.localizedDescription) }

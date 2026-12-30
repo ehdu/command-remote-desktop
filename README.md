@@ -12,7 +12,7 @@
 
 Command Remote Desktop has two parts: a small app on the **Mac** you want to reach, and a single `.exe` on the **Windows** PC in front of you. They talk directly and encrypted, on your home network or over a VPN of yours such as [Tailscale](https://tailscale.com). The app needs no account; Tailscale, if you use it, has its own.
 
-> **Status: early (0.0.23).** Tested on few machines.
+> **Status: early (0.0.24).** Tested on few machines.
 
 ## Features
 
@@ -46,7 +46,7 @@ Command Remote Desktop has two parts: a small app on the **Mac** you want to rea
 - Light and dark themes in the Windows 11 style, following Windows or set by you
 - Starts with the Mac session, and the window closes by itself when the Mac restarts
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/en/options-dark.png"><img src="docs/en/options.png" alt="The four option tabs: general, display, local resources, advanced"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/en/options-dark.png"><img src="docs/en/options.png" alt="The five option tabs: general, display, local resources, privacy, app"></picture>
 
 ## Requirements
 
@@ -151,19 +151,19 @@ With the app pinned to the taskbar, right-click it to see your recent Macs. One 
 
 | Tab | Option | What it does |
 |---|---|---|
-| Display | Name of this Mac | Shown next to the address and in the window title |
-| | Resolution | Size of the Mac's desktop, or "keep the one the Mac uses" |
+| General | Name of this Mac | Shown next to the address and in the window title |
+| | Remove this computer | Deletes the saved address, password and options of that Mac from the PC |
+| Display | Resolution | Size of the Mac's desktop, or "keep the one the Mac uses" |
+| | Scale | Makes the Mac's text, menus and windows larger while staying sharp. Defaults to your Windows scale |
 | | Open in full screen | Start in full screen; the maximize button then goes back to it |
 | | Quality | Automatic (follows your connection, 2 to 80 Mbps), best quality (80 Mbps), balanced (25) or data saver (6) |
-| Local Resources | Scale | Makes the Mac's text, menus and windows larger while staying sharp. Defaults to your Windows scale |
-| | Mac sound | Play the Mac's sound on the PC |
-| | Key combinations | Where Windows key combinations go |
+| Local Resources | Key combinations | Where Windows key combinations go |
 | | Clipboard | Share copied text, pictures and files |
-| Advanced | Lock when I disconnect | Closing the window locks the Mac at once. If the network drops, it can lock at once too, or wait 1 or 5 minutes for you to come back. "Never lock" turns it off |
+| | Mac sound | Play the Mac's sound on the PC |
+| Privacy | Lock when I disconnect | Closing the window locks the Mac at once. If the network drops, it can lock at once too, or wait 1 or 5 minutes for you to come back. "Never lock" turns it off |
 | | Black out the Mac's monitor | Keep it black while you use the Mac |
-| | App theme | Same as Windows, light or dark |
+| App | App theme | Same as Windows, light or dark |
 | | Tell me about new versions | Asks GitHub once a day and shows a link. Installs nothing |
-| | Remove this computer | Deletes the saved address, password and options of that Mac from the PC |
 
 ## Using a Mac that nobody is near
 
@@ -180,7 +180,7 @@ With the app pinned to the taskbar, right-click it to see your recent Macs. One 
 | Asked for Screen Recording | Allow it, then quit and reopen Command Remote Desktop |
 | After updating or restarting the app, the Mac does not answer | See whether a keychain question is open on the Mac's screen and click **Always Allow** |
 | "Too many attempts" | That was five wrong passwords: wait five minutes |
-| "Not the Mac you know" | The address now belongs to another computer, or the Mac was reinstalled. Only in the second case, remove the computer under **Advanced** and check the code again |
+| "Not the Mac you know" | The address now belongs to another computer, or the Mac was reinstalled. Only in the second case, remove the computer under **General** and check the code again |
 | Something else | Logs: `mac/registro.txt` on the Mac (with the installer, `~/Library/Logs/Command Remote Desktop.log`), `%LOCALAPPDATA%\CommandRemoteDesktop` on Windows |
 
 ## Known limits

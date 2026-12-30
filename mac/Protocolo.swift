@@ -37,7 +37,12 @@ enum Protocolo {
     static func de(_ login: [String: String]) -> Int { Int(login["protocolo"] ?? "") ?? 1 }
 }
 
-func log(_ t: String) { FileHandle.standardError.write(Data("\(Date()) \(t)\n".utf8)) }
+/// Uma linha por aviso: parte do texto pode vir de quem esta do outro lado, e uma quebra ali criaria uma linha falsa.
+func log(_ t: String) { FileHandle.standardError.write(Data("\(Date()) \(umaLinha(t))\n".utf8)) }
+func umaLinha(_ t: String) -> String { String(String.UnicodeScalarView(t.unicodeScalars.map { CharacterSet.controlCharacters.contains($0) || CharacterSet.newlines.contains($0) ? " " : $0 })) }
+
+/// O nome da conta, como a pessoa digitou no Windows: maiusculas nao importam.
+func mesmaConta(_ digitado: String, _ conta: String = NSUserName()) -> Bool { digitado.trimmingCharacters(in: .whitespaces).caseInsensitiveCompare(conta) == .orderedSame }
 
 /// Os enderecos IPv4 desta maquina, com o nome da interface.
 private func enderecos() -> [(rede: String, ip: UInt32)] {

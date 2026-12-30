@@ -153,14 +153,16 @@ sealed class TelaLogin : Form
     readonly MarcaWin lembrar = new() { Text = T("Lembrar minha senha") };
     readonly ListaWin janela = new(), qualidade = new(), teclas = new(), tema = new(), escala = new(), bloquear = new();
     readonly ChaveWin cheia = new(), som = new(), copiar = new(), apagar = new(), avisarVersao = new();
-    readonly BotaoWin esquecer = new() { Text = T("Remover") }, mostrar = new() { Jeito = Jeito.Sutil }, novidade = new() { Jeito = Jeito.Sutil, Visible = false }, conectar = new() { Text = T("Conectar"), Jeito = Jeito.Principal };
+    readonly BotaoWin esquecer = new() { Text = T("Remover este computador"), Jeito = Jeito.Sutil, Seta = "\uE74D", Desenho = 16, AccessibleDescription = T("Apaga o endereço, a senha e as opções salvas.") }, mostrar = new() { Jeito = Jeito.Sutil }, novidade = new() { Jeito = Jeito.Sutil, Visible = false }, conectar = new() { Text = T("Conectar"), Jeito = Jeito.Principal };
     readonly AvisoWin aviso = new() { Visible = false };
     readonly Panel rodape = new();
+    readonly Label paraTodos = new() { Text = T("Estas duas opções valem para todos os Macs."), UseMnemonic = false };
     readonly CartaoWin logon = new();
     readonly (CampoWin Campo, Label Nome)[] campos;
     readonly (AbaWin Botao, Panel Pagina, CartaoWin[] Cartoes)[] abas;
     readonly Bitmap icone;
     Font fNormal = new("Segoe UI", 1), fPequena = new("Segoe UI", 1), fTitulo = new("Segoe UI", 1), fForte = new("Segoe UI", 1);
+    readonly System.Windows.Forms.Timer faxina = new() { Interval = 600_000 }; // esta janela existe enquanto o app estiver aberto
     bool aberto;
 
     /// `direto`: o Mac escolhido no menu da barra de tarefas, para conectar sem perguntar nada.
@@ -181,25 +183,24 @@ sealed class TelaLogin : Form
         endereco.Caixa.AutoCompleteMode = AutoCompleteMode.Append; endereco.Caixa.AutoCompleteSource = AutoCompleteSource.CustomSource;
         campos = [.. new[] { (endereco, T("Computador")), (usuario, T("Usuário")), (senha, T("Senha")) }.Select(c => (c.Item1, new Label { Text = c.Item2 }))];
         foreach (var (c, n) in campos) { c.Caixa.AccessibleName = n.Text; logon.Controls.Add(n); logon.Controls.Add(c); }
-        logon.Controls.Add(lembrar);
+        logon.Controls.Add(lembrar); logon.Controls.Add(esquecer);
 
         abas =
         [
-            Aba(T("Geral"), logon),
-            Aba(T("Exibição"), new("\uE8AC", T("Nome deste Mac"), T("Aparece junto do endereço."), apelido),
-                new("\uE7F4", T("Resolução"), T("Tamanho da tela do Mac."), janela),
+            Aba(T("Geral"), logon, new("\uE8AC", T("Nome deste Mac"), T("Aparece junto do endereço."), apelido)),
+            Aba(T("Exibição"), new("\uE7F4", T("Resolução"), T("Tamanho da tela do Mac."), janela),
+                new("\uE8E9", T("Escala"), T("Tamanho das letras, menus e janelas."), escala),
                 new("\uE740", T("Abrir em tela cheia"), T("A barra aparece ao levar o mouse ao topo."), cheia),
                 new("\uE870", T("Qualidade"), T("De acordo com a sua internet."), qualidade)),
-            Aba(T("Recursos Locais"), new("\uE8E9", T("Escala"), T("Tamanho das letras, menus e janelas."), escala),
-                new("\uE767", T("Som do Mac"), T("Ouvir o som do Mac neste computador."), som),
-                new("\uE765", T("Combinações de tecla"), T("Onde agem Alt+Tab e a tecla Windows."), teclas),
-                new("\uE77F", T("Área de transferência"), T("Copiar textos, imagens e arquivos entre os dois."), copiar)),
-            Aba(T("Avançado"), new("\uE72E", T("Bloquear ao desconectar"), T("Fechar a janela bloqueia na hora."), bloquear),
-                new("\uE7E8", T("Apagar o monitor do Mac"), T("Fica preto enquanto você usa daqui."), apagar),
-                new("\uE793", T("Tema do aplicativo"), T("Claro ou escuro."), tema),
-                new("\uE895", T("Avisar de versão nova"), T("Pergunta ao GitHub uma vez por dia. Só avisa."), avisarVersao),
-                new("\uE74D", T("Remover este computador"), T("Apaga o endereço, a senha e as opções salvas."), esquecer)),
+            Aba(T("Recursos Locais"), new("\uE765", T("Combinações de tecla"), T("Onde agem Alt+Tab e a tecla Windows."), teclas),
+                new("\uE77F", T("Área de transferência"), T("Copiar textos, imagens e arquivos entre os dois."), copiar),
+                new("\uE767", T("Som do Mac"), T("Ouvir o som do Mac neste computador."), som)),
+            Aba(T("Privacidade"), new("\uE72E", T("Bloquear ao desconectar"), T("Fechar a janela bloqueia na hora."), bloquear),
+                new("\uE7E8", T("Apagar o monitor do Mac"), T("Fica preto enquanto você usa daqui."), apagar)),
+            Aba(T("Aplicativo"), new("\uE793", T("Tema do aplicativo"), T("Claro ou escuro."), tema),
+                new("\uE895", T("Avisar de versão nova"), T("Pergunta ao GitHub uma vez por dia. Só avisa."), avisarVersao)),
         ];
+        abas[^1].Pagina.Controls.Add(paraTodos);
         foreach (var a in abas) Controls.Add(a.Botao);
         foreach (var a in abas) Controls.Add(a.Pagina);
         rodape.Controls.Add(mostrar); rodape.Controls.Add(novidade); rodape.Controls.Add(conectar);
@@ -241,6 +242,7 @@ sealed class TelaLogin : Form
             Focar();
             MostrarRecentes();
             _ = VerVersao();
+            Arquivos.Limpar(); faxina.Tick += (_, _) => Arquivos.Limpar(); faxina.Start();
             if (direto != null && Achar(direto) != null && senha.Text != "") await Conectar();
         };
         Tema.Mudou += Pintar;
@@ -281,7 +283,7 @@ sealed class TelaLogin : Form
         BackColor = Tema.Fundo; ForeColor = Tema.Texto; rodape.BackColor = Tema.Rodape;
         foreach (var a in abas) { a.Pagina.BackColor = Tema.Fundo; foreach (var c in a.Cartoes) c.Pintar(); }
         foreach (var (c, n) in campos) { c.Pintar(); n.ForeColor = Tema.Texto; }
-        apelido.Pintar();
+        apelido.Pintar(); paraTodos.ForeColor = Tema.Fraco;
         if (IsHandleCreated) Tema.Janela(this, true);
         Invalidate(true);
     }
@@ -299,7 +301,8 @@ sealed class TelaLogin : Form
             Font = fNormal;
             foreach (var a in abas) { a.Botao.Font = fNormal; a.Botao.Forte = fForte; foreach (var c in a.Cartoes) { c.Font = fNormal; c.Pequena = fPequena; if (c.Controle != null) c.Controle.Font = fNormal; if (c.Controle is CampoWin t) t.Caixa.Font = fNormal; } }
             foreach (var (c, n) in campos) { c.Font = c.Caixa.Font = n.Font = fNormal; }
-            foreach (var c in new Control[] { lembrar, mostrar, novidade, conectar, aviso }) c.Font = fNormal;
+            foreach (var c in new Control[] { lembrar, esquecer, mostrar, novidade, conectar, aviso }) c.Font = fNormal;
+            paraTodos.Font = fPequena;
             foreach (var f in velhas) f.Dispose();
         }
         int largo = E(560), m = E(28), util = largo - 2 * m, x = E(16);
@@ -311,7 +314,8 @@ sealed class TelaLogin : Form
         {
             n.SetBounds(d, y, util - 2 * d, E(22)); c.SetBounds(d, y + E(26), util - 2 * d, E(34)); c.PerformLayout(); y += E(72);
         }
-        lembrar.SetBounds(d, y - E(2), lembrar.Ideal, E(28)); y += E(26) + d;
+        lembrar.SetBounds(d, y - E(2), lembrar.Ideal, E(28));
+        esquecer.Visible = aberto; esquecer.SetBounds(util - d - esquecer.Ideal, y - E(3), esquecer.Ideal, E(30)); y += E(26) + d;
         logon.SetBounds(0, 0, util, y);
 
         int maior = 0, topo = aberto ? E(118) : E(72);
@@ -330,6 +334,7 @@ sealed class TelaLogin : Form
                 }
                 cy = c.Bottom + E(8);
             }
+            if (a.Pagina == paraTodos.Parent) paraTodos.SetBounds(0, cy, util, E(20));
             maior = Math.Max(maior, cy - E(8));
         }
         foreach (var a in abas) a.Pagina.SetBounds(m, topo, util, maior); // todas do tamanho da maior: a janela nao muda ao trocar de aba
@@ -358,7 +363,7 @@ sealed class TelaLogin : Form
     }
     protected override void Dispose(bool d)
     {
-        if (d) { Tema.Mudou -= Pintar; icone.Dispose(); }
+        if (d) { Tema.Mudou -= Pintar; faxina.Dispose(); icone.Dispose(); }
         base.Dispose(d);
     }
 
@@ -507,6 +512,10 @@ sealed class TelaLogin : Form
     {
         cfg = Config.Ler();
         if (Achar(ConferirEndereco()) is not { } m) return;
+        if (MessageBox.Show(this, T("Remover {0}? O endereço, a senha e as opções salvas serão apagados.", m.NaLista()), Program.Nome, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+        cfg = Config.Ler(); // outra janela pode ter mudado algo enquanto a pergunta estava aberta
+        if (Achar(m.Endereco) is not { } agora) return;
+        m = agora;
         cfg.Maquinas.Remove(m); conferidas.Remove(m.Endereco);
         cfg.Gravar();
         Config.EsquecerDanificado();
@@ -541,6 +550,8 @@ sealed class TelaLogin : Form
             Endereco = alvo, Identidade = Achar(alvo)?.Identidade is { Length: > 0 } i ? i : conferidas.GetValueOrDefault(alvo, ""), Nome = apelido.Text.Trim(), Usuario = usuario.Text.Trim(), TelaCheia = cheia.Checked, Som = som.Checked, Copiar = copiar.Checked, Teclas = ((Opcao<Atalhos>)teclas.SelectedItem!).Valor, Bloquear = quando >= 0, Tolerancia = quando >= 0 ? quando : 60, ApagarMonitor = apagar.Checked,
             Janela = ((Opcao<string>)janela.SelectedItem!).Valor, Escala = ((Opcao<int>)escala.SelectedItem!).Valor, MaxMbps = ((Opcao<int>)qualidade.SelectedItem!).Valor,
         };
+        // Uma segunda conexao derrubaria a que ja esta aberta em outra janela.
+        if (Recentes.TrazerParaFrente(m.Endereco) || m.Identidade != "" && Recentes.TrazerParaFrente(m.Identidade)) { Avisar(T("Este Mac já está aberto em outra janela.")); return; }
         m.GuardarSenha(lembrar.Checked ? senha.Text : "");
         conectar.Enabled = false; conectar.Text = T("Conectando...");
         var c = new Conexao();
@@ -553,21 +564,23 @@ sealed class TelaLogin : Form
             (pedida, var retina, vezes) = Maquina.Medida(new Size(largura, altura), m.Escala > 0 ? m.Escala : EscalaDoWindows);
             tela = $"{pedida.Width}x{pedida.Height}" + (retina ? "@2" : "");
         }
+        Task<string> Entrar(Conexao x) => x.Entrar(m.Identidade, m.Endereco, m.Usuario, chave, m.MaxMbps, m.Som, tela, m.Bloquear, m.ApagarMonitor, m.Copiar, m.Tolerancia);
         async Task<Conexao> Religar()
         {
             var n = new Conexao();
-            try { await n.Entrar(m.Identidade, m.Endereco, m.Usuario, chave, m.MaxMbps, m.Som, tela, m.Bloquear, m.ApagarMonitor, m.Copiar, m.Tolerancia); return n; } catch { n.Dispose(); throw; }
+            try { await Entrar(n); return n; } catch { n.Dispose(); throw; }
         }
         try
         {
             string recado;
-            try { recado = await c.Entrar(m.Identidade, m.Endereco, m.Usuario, chave, m.MaxMbps, m.Som, tela, m.Bloquear, m.ApagarMonitor, m.Copiar, m.Tolerancia); }
+            try { recado = await Entrar(c); }
             catch (MacNovo n)
             {
                 c.Dispose();
+                if (Recentes.TrazerParaFrente(n.Identidade)) { Avisar(T("Este Mac já está aberto em outra janela.")); return; } // endereco novo de um Mac ja aberto
                 if (!Conferir(m, n.Identidade)) return;
                 c = new Conexao();
-                recado = await c.Entrar(m.Identidade, m.Endereco, m.Usuario, chave, m.MaxMbps, m.Som, tela, m.Bloquear, m.ApagarMonitor, m.Copiar, m.Tolerancia);
+                recado = await Entrar(c);
             }
             Guardar(m);
             PreencherLista();

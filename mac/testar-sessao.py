@@ -147,6 +147,25 @@ a = App(BLOQUEIO_FALHA="2")
 confere("ao reabrir depois de uma queda, tambem insiste", a.abriu and a.esperar("depois de insistir: sim", 5))
 a.matar(signal.SIGTERM)
 
+def ate(s, tipo):
+    fim = time.time() + 5
+    while time.time() < fim:
+        t, d = ler(s)
+        if t == tipo: return d
+    return bytes(8) # nao veio: a conferencia falha, em vez de o teste parar
+a = App()
+s = entrar(idioma="pt"); ler(s); a.esperar("conectado:", 3)
+t, d = ler(entrar(idioma="en", protocolo="0")); confere("estranho e recusado na lingua dele", "too old" in d.decode())
+s.sendall(struct.pack(">BII", 14, 4, 999)); confere("e nao muda a lingua de quem esta conectado", "mais copiados" in ate(s, 145).decode())
+t, d = ler(entrar(usuario="Nome Completo")); confere("nome completo e recusado com a dica do nome curto", d[:1] == b"\x00" and "nome curto" in d.decode())
+d = json.dumps({"id": 1, "itens": [{"nome": n, "tam": 2**63 - 1, "pasta": False} for n in "ab"]}).encode()
+s.sendall(struct.pack(">BI", 10, len(d)) + d); confere("tamanho absurdo e recusado sem derrubar o app", "espaço" in ate(s, 145).decode() and a.p.poll() is None)
+s.close(); a.esperar("desconectado", 3); antes = a.texto().count(" conectado: ")
+entrar(versao="9\n0 x desconectado", protocolo="1"); entrar(versao="9 conectado: \u2028x", protocolo="1"); time.sleep(1)
+linhas = [l for l in a.texto().split("\n") if "versao 9" in l]
+confere("a versao recebida nao forja o registro", len(linhas) == 2 and not any(" conectado: " in l or l.endswith(" desconectado") for l in linhas) and "\n0 x" not in a.texto())
+a.matar(signal.SIGKILL)
+
 a = App()
 s = entrar(protocolo="0"); t, d = ler(s); confere("versao antiga demais e recusada com motivo", t == 129 and d[:1] == b"\x00" and "Atualize" in d.decode())
 a.matar(signal.SIGTERM)

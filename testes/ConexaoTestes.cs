@@ -144,6 +144,37 @@ public sealed class ConexaoTestes : IDisposable
         await mac.WaitAsync(TimeSpan.FromSeconds(10));
     }
 
+    /// Cancelar enquanto a pasta ainda e listada: um inicio depois do cancelamento deixaria uma copia aberta no Mac.
+    [Fact]
+    public async Task CancelarNuncaDeixaUmaCopiaAbertaNoMac()
+    {
+        var mac = Task.Run(async () =>
+        {
+            using var t = await porta.AcceptTcpClientAsync(); using var s = new SslStream(t.GetStream());
+            await s.AuthenticateAsServerAsync(certificado);
+            await Ler(s); await Mandar(s, Msg.Resposta, [1]);
+            bool aberta = false; int sobraram = 0;
+            while (true)
+            {
+                var (tipo, _) = await Ler(s);
+                if (tipo == Msg.ArqInicio) aberta = true; else if (tipo == Msg.ArqCancelar) aberta = false;
+                if (tipo == Msg.PedirChave && aberta) sobraram++; // marca o fim de cada tentativa
+                if (tipo == Msg.Sair) return sobraram;
+            }
+        });
+        Directory.CreateDirectory(pasta); for (int i = 0; i < 1500; i++) File.WriteAllText(Path.Combine(pasta, i + ".txt"), "x");
+        var c = Nova(); await Entrar(c, Identidade); c.Iniciar();
+        using (var a = new Arquivos(c))
+            foreach (int espera in new[] { 0, 0, 5, 10, 20, 40, 80 })
+            {
+                a.Enviar([pasta]); await Task.Delay(espera); a.Cancelar();
+                for (int i = 0; i < 200 && a.Enviando; i++) await Task.Delay(25);
+                c.PedirChave();
+            }
+        c.Despedir(); c.Dispose();
+        Assert.Equal(0, await mac.WaitAsync(TimeSpan.FromSeconds(20)));
+    }
+
     /// Fechar a janela bem quando a reconexao completa. A janela nunca aparece; o caminho e o de verdade.
     [Fact]
     public async Task FecharDuranteAReconexaoAvisaOMac()

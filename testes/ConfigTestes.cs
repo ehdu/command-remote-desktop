@@ -29,6 +29,15 @@ public sealed class ConfigTestes : IDisposable
         Assert.Equal(60, Config.Ler().Maquinas[0].Tolerancia);
     }
 
+    [Fact]
+    public void RegistroSemPermissaoNaoDerrubaOApp()
+    {
+        Registro.Escrever("um"); var arq = Path.Combine(Registro.Pasta, "registro.txt");
+        File.SetAttributes(arq, FileAttributes.ReadOnly);
+        try { Registro.Escrever("dois"); } finally { File.SetAttributes(arq, FileAttributes.Normal); }
+        Assert.Single(File.ReadAllLines(arq));
+    }
+
     [Fact] public void PrimeiraVezComecaVazia() => Assert.Empty(Lidos());
 
     [Fact]

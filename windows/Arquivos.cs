@@ -9,7 +9,7 @@ sealed record ItemArq(string nome, long tam, bool pasta);
 /// segue: este Mac termina de mandar uma copia mesmo que outra coisa seja copiada no meio.
 sealed record ListaArq(uint id, List<ItemArq> itens, bool imagem = false, bool segue = false)
 {
-    public long Total => itens.Sum(i => i.tam);
+    public long Total => itens.Aggregate(0L, (s, i) => i.tam > long.MaxValue - s ? long.MaxValue : s + i.tam); // Sum daria erro com um tamanho absurdo
 }
 
 /// Copia de arquivos nos dois sentidos. Os eventos podem vir de qualquer thread.
@@ -41,12 +41,26 @@ sealed class Arquivos : IDisposable
     {
         this.con = con;
         con.AoReceberArquivo += Tratar;
+    }
+
+    /// Apaga as copias que ja foram coladas. A que ainda esta na area de transferencia fica ate um dia. Chamar na linha da janela.
+    public static void Limpar()
+    {
         try
         {
-            if (Directory.Exists(Raiz))
-                foreach (var d in Directory.GetDirectories(Raiz).Where(d => Directory.GetCreationTime(d) < DateTime.Now.AddDays(-1))) Directory.Delete(d, true);
+            if (!Directory.Exists(Raiz) || !Directory.GetDirectories(Raiz).Any(d => Directory.GetCreationTime(d) < DateTime.Now.AddHours(-1))) return;
+            Limpar(Raiz, Clipboard.ContainsFileDropList() ? [.. Clipboard.GetFileDropList().Cast<string>()] : [], DateTime.Now);
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.ExternalException) { } // copia ocupada por outro programa: fica para a proxima
+    }
+    public static void Limpar(string raiz, string[] copiados, DateTime agora)
+    {
+        foreach (var d in Directory.GetDirectories(raiz))
+        {
+            bool emUso = copiados.Any(c => c.StartsWith(d + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase));
+            if (agora - Directory.GetCreationTime(d) <= (emUso ? TimeSpan.FromDays(1) : TimeSpan.FromHours(1))) continue;
+            try { Directory.Delete(d, true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        }
     }
 
     static double Agora => System.Diagnostics.Stopwatch.GetTimestamp() * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
@@ -255,6 +269,7 @@ sealed class Arquivos : IDisposable
                 var itens = new List<ItemArq>(); var fontes = new List<string>();
                 void Somar(string c, string nome)
                 {
+                    cts.Token.ThrowIfCancellationRequested();
                     if (itens.Count > 20000) throw new IOException(T("arquivos demais para copiar de uma vez"));
                     var at = File.GetAttributes(c);
                     if (at.HasFlag(FileAttributes.ReparsePoint) && at.HasFlag(FileAttributes.Directory)) return; // juncao: evita copiar em circulo
@@ -270,8 +285,9 @@ sealed class Arquivos : IDisposable
                 var id = Id(lista.id);
                 while (janela.CurrentCount < Pedacos.Janela) janela.Release();
                 var ritmo = new Pedacos();
-                lock (trava) { ultimoId = lista.id; pedacos = ritmo; }
-                con.Enviar(Msg.ArqInicio, JsonSerializer.SerializeToUtf8Bytes(lista));
+                var inicio = JsonSerializer.SerializeToUtf8Bytes(lista);
+                // Junto com a conferencia: um cancelamento sai sempre depois do inicio, ou entao o inicio nao sai.
+                lock (trava) { cts.Token.ThrowIfCancellationRequested(); ultimoId = lista.id; pedacos = ritmo; con.Enviar(Msg.ArqInicio, inicio); }
                 long feito = 0, total = lista.Total;
                 var buf = new byte[4 + Pedacos.Maior];
                 id.CopyTo(buf, 0);

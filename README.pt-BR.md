@@ -12,7 +12,7 @@
 
 O Command Remote Desktop tem duas partes: um app pequeno no **Mac** que você quer acessar e um único `.exe` no **Windows** que está na sua frente. Os dois conversam direto e cifrado, na rede de casa ou por uma VPN sua, como o [Tailscale](https://tailscale.com). O app não pede conta; o Tailscale, se você usar, tem a dele.
 
-> **Situação: no começo (0.0.23).** Testado em poucas máquinas.
+> **Situação: no começo (0.0.24).** Testado em poucas máquinas.
 
 ## O que faz
 
@@ -46,7 +46,7 @@ O Command Remote Desktop tem duas partes: um app pequeno no **Mac** que você qu
 - Temas claro e escuro no estilo do Windows 11, iguais ao do Windows ou à sua escolha
 - Abre junto com a sessão do Mac, e a janela fecha sozinha quando ele reinicia
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/pt-BR/opcoes-dark.png"><img src="docs/pt-BR/opcoes.png" alt="As quatro abas de opções: geral, exibição, recursos locais e avançado"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/pt-BR/opcoes-dark.png"><img src="docs/pt-BR/opcoes.png" alt="As cinco abas de opções: geral, exibição, recursos locais, privacidade e aplicativo"></picture>
 
 ## O que precisa
 
@@ -151,19 +151,19 @@ Com o app fixado na barra de tarefas, clique nele com o botão direito para ver 
 
 | Aba | Opção | Para que serve |
 |---|---|---|
-| Exibição | Nome deste Mac | Aparece junto do endereço e no título da janela |
-| | Resolução | Tamanho da mesa do Mac, ou "Manter a que o Mac já usa" |
+| Geral | Nome deste Mac | Aparece junto do endereço e no título da janela |
+| | Remover este computador | Apaga do PC o endereço, a senha e as opções salvas daquele Mac |
+| Exibição | Resolução | Tamanho da mesa do Mac, ou "Manter a que o Mac já usa" |
+| | Escala | Aumenta letras, menus e janelas do Mac, sem perder nitidez. O padrão é a escala do seu Windows |
 | | Abrir em tela cheia | Já começa em tela cheia; aí o botão de maximizar volta para ela |
 | | Qualidade | Automática (acompanha a internet, de 2 a 80 Mbps), máxima (80 Mbps), equilibrada (25) ou economia de dados (6) |
-| Recursos Locais | Escala | Aumenta letras, menus e janelas do Mac, sem perder nitidez. O padrão é a escala do seu Windows |
-| | Som do Mac | Toca o som do Mac no PC |
-| | Combinações de tecla | Para onde vão as combinações de tecla do Windows |
+| Recursos Locais | Combinações de tecla | Para onde vão as combinações de tecla do Windows |
 | | Área de transferência | Compartilha textos, imagens e arquivos copiados |
-| Avançado | Bloquear ao desconectar | Fechar a janela bloqueia o Mac na hora. Se a rede cair, ele também pode bloquear na hora, ou esperar 1 ou 5 minutos você voltar. "Nunca bloquear" desliga |
+| | Som do Mac | Toca o som do Mac no PC |
+| Privacidade | Bloquear ao desconectar | Fechar a janela bloqueia o Mac na hora. Se a rede cair, ele também pode bloquear na hora, ou esperar 1 ou 5 minutos você voltar. "Nunca bloquear" desliga |
 | | Apagar o monitor do Mac | Deixa o monitor preto enquanto você usa |
-| | Tema do aplicativo | Igual ao Windows, claro ou escuro |
+| Aplicativo | Tema do aplicativo | Igual ao Windows, claro ou escuro |
 | | Avisar de versão nova | Pergunta ao GitHub uma vez por dia e mostra um link. Não instala nada |
-| | Remover este computador | Apaga do PC o endereço, a senha e as opções salvas daquele Mac |
 
 ## Quando não há ninguém perto do Mac
 
@@ -180,7 +180,7 @@ Com o app fixado na barra de tarefas, clique nele com o botão direito para ver 
 | Ele pede a Gravação de Tela | Libere, feche e abra o Command Remote Desktop |
 | Depois de atualizar ou reiniciar o app, o Mac não responde | Veja se há uma pergunta do chaveiro na tela do Mac e clique em **Permitir Sempre** |
 | "Muitas tentativas" | Foram cinco senhas erradas: espere cinco minutos |
-| "Não é o Mac que você conhece" | O endereço agora é de outro computador, ou o Mac foi reinstalado. Só no segundo caso, remova o computador em **Avançado** e confira o código de novo |
+| "Não é o Mac que você conhece" | O endereço agora é de outro computador, ou o Mac foi reinstalado. Só no segundo caso, remova o computador em **Geral** e confira o código de novo |
 | Outra coisa | Registros: `mac/registro.txt` no Mac (com o instalador, `~/Library/Logs/Command Remote Desktop.log`) e `%LOCALAPPDATA%\CommandRemoteDesktop` no Windows |
 
 ## Limites de hoje

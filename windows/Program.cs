@@ -37,7 +37,7 @@ static class Registro
                 File.AppendAllText(arq, $"{DateTime.Now:dd/MM HH:mm:ss.fff} {t}{Environment.NewLine}");
             }
         }
-        catch (IOException) { }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } // ficar sem registro nao pode derrubar o app
     }
 }
 
@@ -552,7 +552,7 @@ sealed class TelaSessao : Form
 
     bool ouvindoCopias;
     /// Se o Windows recriar a janela, o aviso de copia precisa ser pedido de novo.
-    protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); Tema.Janela(this, false); if (maquina.Endereco != "") Recentes.Marcar(this, maquina.Endereco); if (ouvindoCopias) AddClipboardFormatListener(Handle); }
+    protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); Tema.Janela(this, false); foreach (var marca in new[] { maquina.Endereco, maquina.Identidade }) if (marca != "") Recentes.Marcar(this, marca); if (ouvindoCopias) AddClipboardFormatListener(Handle); }
 
     async void TextoCopiado()
     {
@@ -573,8 +573,12 @@ sealed class TelaSessao : Form
         }
     }
 
+    /// O Mac quebra a linha so com \n, e alguns programas do Windows juntariam tudo.
+    public static string LinhasDoWindows(string t) => t.Replace("\r\n", "\n").Replace("\n", "\r\n");
+
     void ReceberTexto(string t)
     {
+        t = LinhasDoWindows(t);
         if (!maquina.Copiar || t == "" || t == textoAtual) return;
         textoAtual = t;
         try { Clipboard.SetText(t); } catch (ExternalException) { }

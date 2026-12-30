@@ -2,6 +2,32 @@
 
 What changed in each version. / O que mudou em cada versão.
 
+## 0.0.24
+
+**English**
+- The options are better organised: new **Privacy** and **App** tabs, the scale now sits next to the resolution, and the name and removal of a Mac are in **General**. The Advanced tab is gone.
+- The Mac user name no longer depends on upper or lower case. If you type the full name instead of the short one, the Mac says so.
+- Removing a saved computer asks first.
+- Connecting to a Mac that is already open in another window brings that window up instead of dropping it, even when the address is different.
+- Text copied on the Mac keeps its line breaks in older Windows programs.
+- Cancelling a copy while the folder is still being listed no longer leaves it open on the Mac.
+- Files brought from the Mac leave the PC's temporary folder after an hour, unless they can still be pasted.
+- The Mac's log no longer grows for weeks while the app stays open.
+- Someone who has not signed in can no longer change the language of the messages you see, nor write false lines in the Mac's log.
+- A file list with absurd sizes, or a log that cannot be written, no longer closes the app.
+
+**Português**
+- As opções ficaram mais bem organizadas: novas abas **Privacidade** e **Aplicativo**, a escala agora fica junto da resolução, e o nome e a remoção de um Mac ficam em **Geral**. A aba Avançado deixou de existir.
+- O nome de usuário do Mac não depende mais de maiúsculas. Quem digita o nome completo em vez do curto recebe um aviso.
+- Remover um computador salvo pede confirmação.
+- Conectar a um Mac que já está aberto em outra janela traz essa janela, em vez de derrubá-la, mesmo com outro endereço.
+- Texto copiado no Mac mantém as quebras de linha em programas antigos do Windows.
+- Cancelar uma cópia enquanto a pasta ainda é listada não a deixa mais aberta no Mac.
+- Arquivos trazidos do Mac saem da pasta temporária do PC depois de uma hora, a menos que ainda possam ser colados.
+- O registro do Mac não cresce mais por semanas com o app aberto.
+- Quem não entrou não consegue mais mudar o idioma dos avisos que você vê, nem escrever linhas falsas no registro do Mac.
+- Uma lista de arquivos com tamanhos absurdos, ou um registro sem permissão de escrita, não fecha mais o app.
+
 ## 0.0.23
 
 **English**

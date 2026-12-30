@@ -52,12 +52,13 @@ static class Recentes
 
     // ---- Um Mac ja aberto: traz a janela dele, porque uma segunda conexao derrubaria a primeira.
 
+    /// Pelo endereco e pela identidade: o mesmo Mac pode ter dois enderecos, o de casa e o do Tailscale.
     public static void Marcar(Form janela, string endereco) => SetProp(janela.Handle, Marca + endereco.ToLowerInvariant(), 1);
 
     public static bool TrazerParaFrente(string endereco)
     {
         IntPtr achou = 0;
-        EnumWindows((h, _) => { if (GetProp(h, Marca + endereco.ToLowerInvariant()) == 0) return true; achou = h; return false; }, 0);
+        EnumWindows((h, _) => { if (GetProp(h, Marca + endereco.ToLowerInvariant()) == 0 || !IsWindowVisible(h)) return true; achou = h; return false; }, 0);
         if (achou == 0) return false;
         if (IsIconic(achou)) ShowWindow(achou, 9);
         SetForegroundWindow(achou);
@@ -68,6 +69,7 @@ static class Recentes
     [DllImport("user32.dll")] static extern bool EnumWindows(Cada c, IntPtr l);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern bool SetProp(IntPtr h, string nome, IntPtr v);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr GetProp(IntPtr h, string nome);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
     [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
     [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int como);
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);

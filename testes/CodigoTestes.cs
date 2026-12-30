@@ -39,6 +39,26 @@ public class CodigoTestes
     [InlineData("..", "_")]
     public void NomeDoMacViraNomeDoWindows(string mac, string windows) => Assert.Equal([windows], Arquivos.Limpo(mac));
 
+    [Fact] public void TextoDoMacGanhaAQuebraDoWindows() => Assert.Equal("a\r\nb\r\n\r\nc", TelaSessao.LinhasDoWindows("a\nb\r\n\nc"));
+
+    [Fact] public void TamanhoAbsurdoNaoDaErro() => Assert.Equal(long.MaxValue, new ListaArq(1, [new("a", long.MaxValue, false), new("b", long.MaxValue, false)]).Total);
+
+    [Fact]
+    public void CopiasVelhasSaemMenosAQueAindaPodeSerColada()
+    {
+        var raiz = Directory.CreateTempSubdirectory("crd-teste-").FullName;
+        try
+        {
+            string Nova(string n) { var d = Path.Combine(raiz, n); Directory.CreateDirectory(d); File.WriteAllText(Path.Combine(d, "x"), ""); return Path.Combine(d, "x"); }
+            Nova("colada"); var copiada = Nova("copiada");
+            string[] Ficaram(double horas) { Arquivos.Limpar(raiz, [copiada], DateTime.Now.AddHours(horas)); return [.. Directory.GetDirectories(raiz).Select(Path.GetFileName).Order()!]; }
+            Assert.Equal(["colada", "copiada"], Ficaram(0.5));
+            Assert.Equal(["copiada"], Ficaram(2));
+            Assert.Empty(Ficaram(25));
+        }
+        finally { Directory.Delete(raiz, true); }
+    }
+
     static string[] Nomes(params string[] mac) => Arquivos.Nomes([.. mac.Select(n => new ItemArq(n.TrimEnd('/'), 0, n.EndsWith('/')))]);
 
     /// Antes, o segundo apagava o primeiro sem avisar.

@@ -105,9 +105,10 @@ sealed class BotaoWin : Button
 {
     public Jeito Jeito = Jeito.Comum;
     public string Seta = ""; // desenho antes do texto
+    public int Desenho = 10; // o tamanho dele
     bool sobre, aperta;
     public BotaoWin() => SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true);
-    public int Ideal => Traco.Largura(Text, Font) + this.E(Seta != "" ? 44 : 34);
+    public int Ideal => Traco.Largura(Text, Font) + this.E(Seta != "" ? 34 + Desenho : 34);
     protected override void OnMouseEnter(EventArgs e) { sobre = true; Invalidate(); base.OnMouseEnter(e); }
     protected override void OnMouseLeave(EventArgs e) { sobre = aperta = false; Invalidate(); base.OnMouseLeave(e); }
     protected override void OnMouseDown(MouseEventArgs e) { aperta = true; Invalidate(); base.OnMouseDown(e); }
@@ -127,8 +128,8 @@ sealed class BotaoWin : Button
         if (Seta == "") TextRenderer.DrawText(g, Text, Font, ClientRectangle, texto, Traco.Meio);
         else
         {
-            Traco.Icone(this, g, Seta, new Rectangle(this.E(12), 0, this.E(12), Height), 10, texto);
-            TextRenderer.DrawText(g, Text, Font, new Rectangle(this.E(32), 0, Width - this.E(32), Height), texto, Traco.Linha1);
+            Traco.Icone(this, g, Seta, new Rectangle(this.E(12), 0, this.E(Desenho + 2), Height), Desenho, texto);
+            TextRenderer.DrawText(g, Text, Font, new Rectangle(this.E(22 + Desenho), 0, Width - this.E(22 + Desenho), Height), texto, Traco.Linha1);
         }
         Traco.Foco(this, g, Focused && ShowFocusCues);
     }

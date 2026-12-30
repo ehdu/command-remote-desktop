@@ -182,6 +182,9 @@ final class Servidor {
             aCada(0.4) { [unowned self] in verTextoCopiado() }
             aCada(1) { [unowned self] in manterApagado(); conferirMesa(); ouvirSilencio() }
             aCada(600) { [unowned self] in arquivos.limpar() }
+            #if !TESTE
+            aCada(600) { Servico.apararRegistro() }
+            #endif
         }
         CGDisplayRegisterReconfigurationCallback({ _, _, eu in
             Unmanaged<Servidor>.fromOpaque(eu!).takeUnretainedValue().telasMudaram()
@@ -323,12 +326,16 @@ final class Servidor {
         if case .hostPort(let h, _) = c.endpoint { origem = "\(h)" }
         for (k, v) in falhas { let r = v.filter { $0.timeIntervalSinceNow > -300 }; falhas[k] = r.isEmpty ? nil : r }
         let j = try? JSONSerialization.jsonObject(with: d) as? [String: String]
-        Idioma.cliente = Idioma.escolher(j?["idioma"] ?? "en")
-        guard falhas[origem, default: []].count < 5, jaEntraram.contains(origem) || falhas.values.reduce(0, { $0 + $1.count }) < 40 else { recusar(c, Idioma.aviso("Muitas tentativas. Espere 5 minutos.")); return }
+        // So vira a lingua dos avisos depois de entrar: um estranho nao muda a de quem esta conectado.
+        let lingua = Idioma.escolher(j?["idioma"] ?? "en")
+        func aviso(_ t: String) -> String { Idioma.traduzir(t, lingua) }
+        guard falhas[origem, default: []].count < 5, jaEntraram.contains(origem) || falhas.values.reduce(0, { $0 + $1.count }) < 40 else { recusar(c, aviso("Muitas tentativas. Espere 5 minutos.")); return }
         guard let j, let usuario = j["usuario"], let senha = j["senha"] else { c.cancel(); return }
         let protocolo = Protocolo.de(j)
-        guard protocolo >= Protocolo.minimo else { recusar(c, Idioma.aviso("O app deste computador é antigo demais para este Mac. Atualize-o.")); return }
-        log("windows: versao \((j["versao"] ?? "antiga").prefix(20)) protocolo \(protocolo)")
+        guard protocolo >= Protocolo.minimo else { recusar(c, aviso("O app deste computador é antigo demais para este Mac. Atualize-o.")); return }
+        guard !usuario.trimmingCharacters(in: .whitespaces).contains(" ") else { recusar(c, aviso("Use o nome curto da conta, sem espaços: é o nome da sua pasta de início no Mac.")); return }
+        // Ainda e um estranho: so letras, numeros e pontos, para ele nao escrever o que quiser no registro.
+        log("windows: versao \((j["versao"] ?? "antiga").filter { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == ".") }.prefix(20)) protocolo \(protocolo)")
         falhas[origem, default: []].append(Date()) // conta ja como falha, para tentativas simultaneas nao furarem o limite
         DispatchQueue.global().async {
             #if TESTE
@@ -336,16 +343,16 @@ final class Servidor {
             #else
             var ok = false
             #endif
-            if usuario == NSUserName(), !senha.isEmpty,
+            if mesmaConta(usuario), !senha.isEmpty,
                let no = try? ODNode(session: ODSession.default(), type: ODNodeType(kODNodeTypeAuthentication)),
-               let reg = try? no.record(withRecordType: kODRecordTypeUsers, name: usuario, attributes: nil) {
+               let reg = try? no.record(withRecordType: kODRecordTypeUsers, name: NSUserName(), attributes: nil) {
                 ok = (try? reg.verifyPassword(senha)) != nil
             }
             self.fila.async {
-                guard ok else { log("login recusado de \(c.endpoint)"); self.recusar(c, Idioma.aviso("Usuário ou senha incorretos.")); return }
+                guard ok else { log("login recusado de \(c.endpoint)"); self.recusar(c, aviso("Usuário ou senha incorretos.")); return }
                 self.falhas[origem] = nil; self.jaEntraram.insert(origem)
                 self.video.comSom = j["som"] != "0"
-                self.aceitar(c, Int(j["maxMbps"] ?? "") ?? 80, j["tela"] ?? "", bloquear: j["bloquear"] == "1", tolerancia: j["tolerancia"].flatMap { Double($0) }.map { min(max($0, 0), 300) } ?? ESPERA_QUEDA)
+                self.aceitar(c, Int(j["maxMbps"] ?? "") ?? 80, j["tela"] ?? "", lingua: lingua, bloquear: j["bloquear"] == "1", tolerancia: j["tolerancia"].flatMap { Double($0) }.map { min(max($0, 0), 300) } ?? ESPERA_QUEDA)
                 if c === self.cliente {
                     self.querCopiar = j["copiar"] != "0"
                     self.querApagar = j["apagar"] == "1"
@@ -379,14 +386,14 @@ final class Servidor {
         c.send(content: pacote(Msg.resposta, Data([0]) + Data(motivo.utf8)), completion: .contentProcessed { _ in c.cancel() })
     }
 
-    private func aceitar(_ c: NWConnection, _ maxMbps: Int, _ tela: String, bloquear: Bool, tolerancia: Double) {
+    private func aceitar(_ c: NWConnection, _ maxMbps: Int, _ tela: String, lingua: String, bloquear: Bool, tolerancia: Double) {
         guard c.state == .ready else { return }
-        guard permitindo else { recusar(c, Idioma.aviso("O acesso remoto foi desligado neste Mac.")); return }
+        guard permitindo else { recusar(c, Idioma.traduzir("O acesso remoto foi desligado neste Mac.", lingua)); return }
         #if !TESTE
-        guard CGPreflightScreenCaptureAccess() else { recusar(c, Idioma.aviso("Libere a Gravação de Tela para o Command Remote Desktop, nos Ajustes do Mac.")); return }
+        guard CGPreflightScreenCaptureAccess() else { recusar(c, Idioma.traduzir("Libere a Gravação de Tela para o Command Remote Desktop, nos Ajustes do Mac.", lingua)); return }
         #endif
         if let antigo = cliente { encerrar(antigo, trocando: true); recusar(antigo, Idioma.aviso("Outro computador se conectou a este Mac.")) }
-        cliente = c
+        cliente = c; Idioma.cliente = lingua
         // Antes de tudo: se o app cair ja no comeco, quem abrir depois sabe que tem de bloquear.
         querBloquear = bloquear; self.tolerancia = tolerancia; silencio = 0
         if bloquear { Pendencia.marcar() } else { Pendencia.limpar() }

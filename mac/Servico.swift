@@ -27,9 +27,19 @@ enum Servico {
 
     /// Onde a copia do instalador escreve. Nao deixa crescer para sempre.
     static let registroInstalado = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/Command Remote Desktop.log")
-    static func apararRegistro(_ u: URL = registroInstalado) {
+    /// Fica o fim, que e o que serve para descobrir um problema. O launchd abre o arquivo para acrescentar, entao da para encurtar com o app aberto.
+    static func apararRegistro(_ u: URL = registroInstalado, maximo: Int = 2_000_000, fica: Int = 200_000) {
         let t = (try? FileManager.default.attributesOfItem(atPath: u.path)[.size] as? Int) ?? 0
-        if t > 2_000_000 { truncate(u.path, 0) }
+        guard t > maximo, let h = try? FileHandle(forReadingFrom: u) else { return }
+        try? h.seek(toOffset: UInt64(t - fica))
+        var fim = (try? h.readToEnd()) ?? Data()
+        try? h.close()
+        if let n = fim.firstIndex(of: 10) { fim = fim.suffix(from: n + 1) } // so linhas inteiras
+        truncate(u.path, 0)
+        let f = open(u.path, O_WRONLY | O_APPEND)
+        guard f >= 0 else { return }
+        _ = fim.withUnsafeBytes { write(f, $0.baseAddress, $0.count) }
+        close(f)
     }
 
     private static func launchctl(_ partes: String...) -> Bool {
