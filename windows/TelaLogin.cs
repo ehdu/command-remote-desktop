@@ -23,6 +23,7 @@ sealed class Maquina
     public bool Copiar { get; set; } = true;
     public Atalhos Teclas { get; set; } = Atalhos.NoMac;
     public bool Bloquear { get; set; } = true;
+    public int Tolerancia { get; set; } = 60; // segundos que o Mac espera aberto quando a rede cai; 0 = bloqueia ja
     public bool ApagarMonitor { get; set; } = true;
     public bool ForaDosRecentes { get; set; } // tirado da lista da barra de tarefas; volta quando conectar de novo
 
@@ -150,8 +151,8 @@ sealed class TelaLogin : Form
     Config cfg = Config.Ler();
     readonly CampoWin endereco = new(), usuario = new(), senha = new(), apelido = new();
     readonly MarcaWin lembrar = new() { Text = T("Lembrar minha senha") };
-    readonly ListaWin janela = new(), qualidade = new(), teclas = new(), tema = new(), escala = new();
-    readonly ChaveWin cheia = new(), som = new(), copiar = new(), bloquear = new(), apagar = new(), avisarVersao = new();
+    readonly ListaWin janela = new(), qualidade = new(), teclas = new(), tema = new(), escala = new(), bloquear = new();
+    readonly ChaveWin cheia = new(), som = new(), copiar = new(), apagar = new(), avisarVersao = new();
     readonly BotaoWin esquecer = new() { Text = T("Remover") }, mostrar = new() { Jeito = Jeito.Sutil }, novidade = new() { Jeito = Jeito.Sutil, Visible = false }, conectar = new() { Text = T("Conectar"), Jeito = Jeito.Principal };
     readonly AvisoWin aviso = new() { Visible = false };
     readonly Panel rodape = new();
@@ -193,7 +194,7 @@ sealed class TelaLogin : Form
                 new("\uE767", T("Som do Mac"), T("Ouvir o som do Mac neste computador."), som),
                 new("\uE765", T("Combinações de tecla"), T("Onde agem Alt+Tab e a tecla Windows."), teclas),
                 new("\uE77F", T("Área de transferência"), T("Copiar textos, imagens e arquivos entre os dois."), copiar)),
-            Aba(T("Avançado"), new("\uE72E", T("Bloquear ao desconectar"), T("O Mac pede a senha para quem estiver perto dele."), bloquear),
+            Aba(T("Avançado"), new("\uE72E", T("Bloquear ao desconectar"), T("Fechar a janela bloqueia na hora."), bloquear),
                 new("\uE7E8", T("Apagar o monitor do Mac"), T("Fica preto enquanto você usa daqui."), apagar),
                 new("\uE793", T("Tema do aplicativo"), T("Claro ou escuro."), tema),
                 new("\uE895", T("Avisar de versão nova"), T("Pergunta ao GitHub uma vez por dia. Só avisa."), avisarVersao),
@@ -209,6 +210,7 @@ sealed class TelaLogin : Form
         PreencherResolucoes();
         LocationChanged += (_, _) => PreencherResolucoes(); // foi para outro monitor
         foreach (var (nome, v) in new[] { ("No Mac", Atalhos.NoMac), ("Neste computador", Atalhos.NesteComputador), ("Apenas quando usar a tela inteira", Atalhos.SoEmTelaCheia) }) teclas.Items.Add(new Opcao<Atalhos>(T(nome), v));
+        foreach (var (nome, s) in new[] { ("Sempre na hora", 0), ("Espera 1 min se a rede cair", 60), ("Espera 5 min se a rede cair", 300), ("Nunca bloquear", -1) }) bloquear.Items.Add(new Opcao<int>(T(nome), s));
         foreach (var (nome, mbps) in Maquina.Qualidades) qualidade.Items.Add(new Opcao<int>(T(nome), mbps));
         foreach (var (nome, v) in new[] { ("Igual ao Windows", ModoTema.Windows), ("Claro", ModoTema.Claro), ("Escuro", ModoTema.Escuro) }) tema.Items.Add(new Opcao<ModoTema>(T(nome), v));
         tema.SelectedItem = tema.Items.Cast<Opcao<ModoTema>>().FirstOrDefault(o => o.Valor == cfg.Tema) ?? tema.Items[0];
@@ -473,7 +475,7 @@ sealed class TelaLogin : Form
         som.Checked = m.Som;
         copiar.Checked = m.Copiar;
         teclas.SelectedItem = teclas.Items.Cast<Opcao<Atalhos>>().FirstOrDefault(o => o.Valor == m.Teclas) ?? teclas.Items[0];
-        bloquear.Checked = m.Bloquear;
+        bloquear.SelectedItem = bloquear.Items.Cast<Opcao<int>>().FirstOrDefault(o => o.Valor == (m.Bloquear ? m.Tolerancia : -1)) ?? bloquear.Items[1];
         apagar.Checked = m.ApagarMonitor;
         EscolherResolucao(m.Janela);
         EscolherEscala(m.Escala);
@@ -533,9 +535,10 @@ sealed class TelaLogin : Form
         Avisar("");
         var alvo = ConferirEndereco(); // com Enter, o campo nao chega a perder o foco
         if (alvo == "" || usuario.Text.Trim() == "" || senha.Text == "") { Avisar(T("Preencha computador, usuário e senha.")); Focar(); return; }
+        int quando = ((Opcao<int>)bloquear.SelectedItem!).Valor;
         var m = new Maquina
         {
-            Endereco = alvo, Identidade = Achar(alvo)?.Identidade is { Length: > 0 } i ? i : conferidas.GetValueOrDefault(alvo, ""), Nome = apelido.Text.Trim(), Usuario = usuario.Text.Trim(), TelaCheia = cheia.Checked, Som = som.Checked, Copiar = copiar.Checked, Teclas = ((Opcao<Atalhos>)teclas.SelectedItem!).Valor, Bloquear = bloquear.Checked, ApagarMonitor = apagar.Checked,
+            Endereco = alvo, Identidade = Achar(alvo)?.Identidade is { Length: > 0 } i ? i : conferidas.GetValueOrDefault(alvo, ""), Nome = apelido.Text.Trim(), Usuario = usuario.Text.Trim(), TelaCheia = cheia.Checked, Som = som.Checked, Copiar = copiar.Checked, Teclas = ((Opcao<Atalhos>)teclas.SelectedItem!).Valor, Bloquear = quando >= 0, Tolerancia = quando >= 0 ? quando : 60, ApagarMonitor = apagar.Checked,
             Janela = ((Opcao<string>)janela.SelectedItem!).Valor, Escala = ((Opcao<int>)escala.SelectedItem!).Valor, MaxMbps = ((Opcao<int>)qualidade.SelectedItem!).Valor,
         };
         m.GuardarSenha(lembrar.Checked ? senha.Text : "");
@@ -553,18 +556,18 @@ sealed class TelaLogin : Form
         async Task<Conexao> Religar()
         {
             var n = new Conexao();
-            try { await n.Entrar(m.Identidade, m.Endereco, m.Usuario, chave, m.MaxMbps, m.Som, tela, m.Bloquear, m.ApagarMonitor, m.Copiar); return n; } catch { n.Dispose(); throw; }
+            try { await n.Entrar(m.Identidade, m.Endereco, m.Usuario, chave, m.MaxMbps, m.Som, tela, m.Bloquear, m.ApagarMonitor, m.Copiar, m.Tolerancia); return n; } catch { n.Dispose(); throw; }
         }
         try
         {
             string recado;
-            try { recado = await c.Entrar(m.Identidade, m.Endereco, m.Usuario, chave, m.MaxMbps, m.Som, tela, m.Bloquear, m.ApagarMonitor, m.Copiar); }
+            try { recado = await c.Entrar(m.Identidade, m.Endereco, m.Usuario, chave, m.MaxMbps, m.Som, tela, m.Bloquear, m.ApagarMonitor, m.Copiar, m.Tolerancia); }
             catch (MacNovo n)
             {
                 c.Dispose();
                 if (!Conferir(m, n.Identidade)) return;
                 c = new Conexao();
-                recado = await c.Entrar(m.Identidade, m.Endereco, m.Usuario, chave, m.MaxMbps, m.Som, tela, m.Bloquear, m.ApagarMonitor, m.Copiar);
+                recado = await c.Entrar(m.Identidade, m.Endereco, m.Usuario, chave, m.MaxMbps, m.Som, tela, m.Bloquear, m.ApagarMonitor, m.Copiar, m.Tolerancia);
             }
             Guardar(m);
             PreencherLista();

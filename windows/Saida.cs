@@ -48,14 +48,15 @@ sealed class FilaDeSaida
 }
 
 /// Tamanho de cada pedaco de arquivo. Ha sempre ate `Janela` deles a caminho: numa rede lenta, pedacos grandes fariam fila na frente do mouse.
-/// Cresce enquanto as confirmacoes voltam logo e encolhe quando elas demoram bem mais que o normal desta rede.
+/// Cresce ate a rede comecar a fazer fila e encolhe quando a fila passa disso. De cada rodada vale a volta mais rapida: a oscilacao da rede atrasa umas, a fila atrasa todas.
+/// E a mesma conta de mac/Saida.swift.
 sealed class Pedacos
 {
     public const int Janela = 8, Menor = 8 * 1024, Maior = 128 * 1024;
-    const double Folga = 80, Demora = 200; // ms acima do normal
+    const double Vazia = 12, Pouca = 30, Muita = 60; // ms acima do normal
     readonly Lock trava = new();
     readonly Queue<double> saidas = new();
-    double normal = double.MaxValue, soma;
+    double normal = double.MaxValue, melhor = double.MaxValue;
     int voltas;
     public int Tamanho { get; private set; } = 16 * 1024;
 
@@ -66,12 +67,13 @@ sealed class Pedacos
         {
             if (!saidas.TryDequeue(out var saiu)) return;
             normal = Math.Min(normal, ms - saiu);
-            soma += ms - saiu;
+            melhor = Math.Min(melhor, ms - saiu);
             if (++voltas < Janela) return; // uma decisao por janela: antes disso, o que volta ainda e do tamanho anterior
-            double espera = soma / voltas - normal;
-            soma = voltas = 0;
-            if (espera < Folga) Tamanho = Math.Min(Maior, Tamanho * 3 / 2);
-            else if (espera > Demora) Tamanho = Math.Max(Menor, Tamanho * 6 / 10);
+            double fila = melhor - normal;
+            melhor = double.MaxValue; voltas = 0;
+            if (fila < Vazia) Tamanho = Math.Min(Maior, Tamanho * 3 / 2);
+            else if (fila < Pouca) Tamanho = Math.Min(Maior, Tamanho * 11 / 10);
+            else if (fila > Muita) Tamanho = Math.Max(Menor, Tamanho * 6 / 10);
         }
     }
 }

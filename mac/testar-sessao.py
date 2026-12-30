@@ -110,6 +110,27 @@ confere("ligar de novo volta a atender", t == 129 and d[:1] == b"\x01")
 a.matar(signal.SIGTERM)
 
 a = App()
+s = entrar(bloquear="1", tolerancia="0"); ler(s); a.esperar("conectado:", 3)
+s2 = entrar(bloquear="1", tolerancia="0"); ler(s2); time.sleep(1)
+confere("voltar antes de o Mac notar a queda nao bloqueia", "BLOQUEARIA" not in a.texto())
+s2.close(); confere("sem tolerancia, a queda bloqueia na hora", a.esperar("BLOQUEARIA", 1.5))
+a.matar(signal.SIGTERM)
+
+a = App()
+s = entrar(bloquear="1"); ler(s); a.esperar("conectado:", 3); s.close(); a.esperar("desconectado", 3); time.sleep(1)
+confere("com tolerancia, a queda espera", "BLOQUEARIA" not in a.texto())
+confere("e depois bloqueia", a.esperar("BLOQUEARIA", 5))
+a.matar(signal.SIGTERM)
+
+a = App()
+s = entrar(bloquear="1", tolerancia="0"); ler(s); a.esperar("conectado:", 3)
+fim = time.time() + 10
+while time.time() < fim: s.sendall(struct.pack(">BI", 8, 8) + b"\0" * 8); time.sleep(1)
+confere("quem da sinal continua conectado", "desconectado" not in a.texto())
+confere("quem emudece cai, e o Mac bloqueia", a.esperar("parou de responder", 12) and a.esperar("BLOQUEARIA", 2))
+a.matar(signal.SIGTERM)
+
+a = App()
 s = entrar(protocolo="0"); t, d = ler(s); confere("versao antiga demais e recusada com motivo", t == 129 and d[:1] == b"\x00" and "Atualize" in d.decode())
 a.matar(signal.SIGTERM)
 print("sessao testada, erros:", ruins)

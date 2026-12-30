@@ -34,5 +34,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create $env:GITHUB_REF_NAME "saida/Command Remote Desktop Connection.exe" --draft --verify-tag --title "Command Remote Desktop $($env:GITHUB_REF_NAME.TrimStart('v'))" --notes-file notas.md
+          gh release create $env:GITHUB_REF_NAME "saida/Command Remote Desktop Connection.exe" THIRD-PARTY-NOTICES.txt --draft --verify-tag --title "Command Remote Desktop $($env:GITHUB_REF_NAME.TrimStart('v'))" --notes-file notas.md
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

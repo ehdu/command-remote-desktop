@@ -12,7 +12,7 @@
 
 O Command Remote Desktop tem duas partes: um app pequeno no **Mac** que você quer acessar e um único `.exe` no **Windows** que está na sua frente. Os dois conversam direto e cifrado, na rede de casa ou por uma VPN sua, como o [Tailscale](https://tailscale.com). O app não pede conta; o Tailscale, se você usar, tem a dele.
 
-> **Situação: no começo (0.0.21).** Testado em poucas máquinas.
+> **Situação: no começo (0.0.22).** Testado em poucas máquinas.
 
 ## O que faz
 
@@ -35,7 +35,7 @@ O Command Remote Desktop tem duas partes: um app pequeno no **Mac** que você qu
 - Conexão cifrada (TLS). O Windows confere a identidade do Mac antes de enviar a senha
 - Entra com a sua conta do Mac e desbloqueia o Mac para você
 - Deixa o monitor do Mac preto enquanto você está conectado
-- Bloqueia o Mac quando você desconecta (com um minuto de tolerância se a rede cair), e também se o app do Mac fechar no meio
+- Bloqueia o Mac quando você desconecta (se a rede cair, você escolhe quanto ele espera), e também se o app do Mac fechar no meio
 
 **Conforto**
 - Reconecta sozinha depois de uma queda
@@ -159,7 +159,7 @@ Com o app fixado na barra de tarefas, clique nele com o botão direito para ver 
 | | Som do Mac | Toca o som do Mac no PC |
 | | Combinações de tecla | Para onde vão as combinações de tecla do Windows |
 | | Área de transferência | Compartilha textos, imagens e arquivos copiados |
-| Avançado | Bloquear ao desconectar | Bloqueia o Mac quando você desconecta |
+| Avançado | Bloquear ao desconectar | Fechar a janela bloqueia o Mac na hora. Se a rede cair, ele também pode bloquear na hora, ou esperar 1 ou 5 minutos você voltar. "Nunca bloquear" desliga |
 | | Apagar o monitor do Mac | Deixa o monitor preto enquanto você usa |
 | | Tema do aplicativo | Igual ao Windows, claro ou escuro |
 | | Avisar de versão nova | Pergunta ao GitHub uma vez por dia e mostra um link. Não instala nada |
@@ -212,4 +212,4 @@ Ideias, relatos de erro e pull requests são bem-vindos, em português ou inglê
 
 ## Licença
 
-[MIT](LICENSE). Sem vínculo com a Apple, a Microsoft ou a Tailscale. Os nomes pertencem aos seus donos.
+[MIT](LICENSE). Sem vínculo com a Apple, a Microsoft ou a Tailscale. Os nomes pertencem aos seus donos. O app do Windows inclui [componentes de outros autores](THIRD-PARTY-NOTICES.txt), também de licença aberta.

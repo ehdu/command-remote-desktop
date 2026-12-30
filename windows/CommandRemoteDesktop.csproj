@@ -19,6 +19,7 @@
     <Using Include="CommandRemoteDesktop.Idioma" Static="true" />
     <InternalsVisibleTo Include="Testes" />
     <EmbeddedResource Include="app.ico" LogicalName="app.ico" />
+    <EmbeddedResource Include="..\THIRD-PARTY-NOTICES.txt" LogicalName="licencas.txt" />
     <PackageReference Include="NAudio.Wasapi" Version="2.2.1" />
     <PackageReference Include="Vortice.Direct3D11" Version="3.8.3" />
     <PackageReference Include="Vortice.DXGI" Version="3.8.3" />

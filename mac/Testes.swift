@@ -53,9 +53,45 @@ private func testarSaida(_ confere: (String, Bool) -> Void) {
         }
         return (fila, bits / 10 / cabe, p.tamanho)
     }
-    let lenta = copiar(10e6, 0.04), casa = copiar(900e6, 0.002)
-    confere("rede lenta usa pedacos pequenos", lenta.fila < 0.35 && lenta.uso > 0.9)
+    let lenta = copiar(10e6, 0.04), fora = copiar(50e6, 0.013), casa = copiar(900e6, 0.002)
+    confere("rede lenta usa pedacos pequenos", lenta.fila < 0.1 && lenta.uso > 0.9)
+    confere("copia de fora nao atrasa o mouse", fora.fila < 0.06 && fora.uso > 0.9)
     confere("rede de casa usa o maior pedaco", casa.tamanho == Pedacos.maior && casa.uso > 0.9)
+}
+
+/// Copia interrompida nao deixa pedaco no disco, e as velhas somem sem reabrir o app.
+private func testarLimpeza(_ confere: (String, Bool) -> Void) {
+    let t = Transferencias { _, _ in }, fm = FileManager.default
+    defer { try? fm.removeItem(at: t.raiz) }
+    func pastas() -> [String] { t.esperar(); return ((try? fm.contentsOfDirectory(atPath: t.raiz.path)) ?? []).filter { $0 != "espera" } }
+    func id(_ n: UInt32) -> Data { var d = Data(); d.põe(n); return d }
+    func comecar(_ n: UInt32) { t.tratar(Msg.arqInicio, try! JSONEncoder().encode(ListaArq(id: n, itens: [ItemArq(nome: "a.bin", tam: 10, pasta: false)]))); t.tratar(Msg.arqDados, id(n) + Data(count: 4)) }
+    func inteira(_ n: UInt32) { comecar(n); t.tratar(Msg.arqDados, id(n) + Data(count: 6)); t.tratar(Msg.arqFim, id(n)) }
+    comecar(1); confere("copia andando tem pasta", pastas().count == 1)
+    t.limpar(.now + 90000); confere("limpeza nao mexe na copia que esta vindo", pastas().count == 1)
+    t.parar(); confere("queda no meio da copia nao deixa pedaco", pastas().isEmpty)
+    comecar(2); t.tratar(Msg.arqCancelar, Data()); confere("cancelar nao deixa pedaco", pastas().isEmpty)
+    comecar(3); t.tratar(Msg.arqFim, id(3)); confere("copia incompleta nao deixa pedaco", pastas().isEmpty)
+    comecar(4); comecar(5); confere("copia nova descarta a que parou", pastas().count == 1); t.parar()
+    inteira(6); let primeira = pastas(); inteira(7); confere("copias inteiras ficam", primeira.count == 1 && pastas().count == 2)
+    t.limpar(.now + 1800); confere("recentes ficam", pastas().count == 2)
+    t.limpar(.now + 7200); confere("so a ultima ainda pode ser colada", pastas().count == 1 && pastas() != primeira)
+    t.limpar(.now + 90000); confere("depois de um dia, nem ela", pastas().isEmpty)
+}
+
+private func testarLugar(_ confere: (String, Bool) -> Void) {
+    typealias L = MenuColar.Lugar
+    let eu = AXUIElementCreateApplication(getpid()), outro = AXUIElementCreateApplication(1), novo = AXUIElementCreateSystemWide()
+    let a = L(programa: 9, papel: "AXGroup", id: "lista", titulo: "", janela: "Downloads", finder: true, elemento: eu, dona: eu)
+    func com(_ f: (inout L) -> Void) -> L { var b = a; b.elemento = novo; f(&b); return b }
+    confere("elemento refeito na mesma janela", MenuColar.mesmo(a, com { _ in }))
+    confere("outra pasta no Finder", !MenuColar.mesmo(a, com { $0.janela = "Mesa"; $0.elemento = eu }))
+    confere("outra janela com o mesmo nome", !MenuColar.mesmo(a, com { $0.dona = outro }))
+    confere("outro programa", !MenuColar.mesmo(a, com { $0.programa = 8 }))
+    confere("outro campo da janela", !MenuColar.mesmo(a, com { $0.id = "busca" }))
+    confere("um menu na frente", !MenuColar.mesmo(a, com { $0.papel = "AXMenuItem" }))
+    var b = a, c = a; b.finder = false; c.finder = false; c.janela = "(1) Correio"
+    confere("titulo que muda sozinho fora do Finder", MenuColar.mesmo(b, c))
 }
 
 /// O Windows muda o teto no meio da sessao, quando a rede piora ou melhora.
@@ -177,6 +213,8 @@ func rodarTestes() {
         testarRitmo(confere)
         testarLimite(confere)
         testarSaida(confere)
+        testarLimpeza(confere)
+        testarLugar(confere)
         print("unidades testadas, erros: \(ruins)")
         exit(ruins == 0 ? 0 : 1)
     }

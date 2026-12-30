@@ -9,7 +9,13 @@ final class Transferencias {
     // Fila propria: abrir um arquivo pode esperar uma permissao do macOS, e a imagem e o teclado nao podem parar junto.
     private let fila = DispatchQueue(label: "command-remote.arquivos", qos: .userInitiated)
     private let enviar: (UInt8, Data) -> Void
+    #if TESTE
+    let raiz = FileManager.default.temporaryDirectory.appendingPathComponent("command-remote-teste-\(getpid())", isDirectory: true)
+    func esperar() { fila.sync {} }
+    #else
     private let raiz = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("local.command-remote-desktop", isDirectory: true)
+    #endif
+    private var guardadas: Set<String> = [] // podem estar na area de transferencia: ficam ate um dia
     private let fm = FileManager.default
     /// Poe os arquivos na area de transferencia do Mac e avisa o Windows.
     var aoColocar: ([NSURL], Data) -> Void = { _, _ in }
@@ -26,14 +32,35 @@ final class Transferencias {
 
     init(enviar: @escaping (UInt8, Data) -> Void) {
         self.enviar = enviar
-        // Limpa o que ficou de dias anteriores.
-        let velhos = (try? fm.contentsOfDirectory(at: raiz, includingPropertiesForKeys: [.creationDateKey])) ?? []
-        for v in velhos where ((try? v.resourceValues(forKeys: [.creationDateKey]))?.creationDate ?? .now).timeIntervalSinceNow < -86400 { try? fm.removeItem(at: v) }
+        guardadas = Set((try? fm.contentsOfDirectory(atPath: raiz.path)) ?? [])
+        limpar()
+    }
+
+    /// O app fica semanas aberto: apaga de tempos em tempos as copias que ja foram coladas. So a ultima ainda pode ser colada de novo.
+    func limpar(_ agora: Date = .now) {
+        fila.async { [self] in
+            var emUso: Set<String> = ["espera"]
+            if let r = rec { emUso.insert(r.pasta.lastPathComponent) }
+            for u in (oferta?.urls ?? []) + (env?.o.urls ?? []) { emUso.insert(u.deletingLastPathComponent().lastPathComponent) }
+            func mexida(_ u: URL) -> Date { (try? fm.attributesOfItem(atPath: u.path))?[.modificationDate] as? Date ?? agora }
+            for v in (try? fm.contentsOfDirectory(at: raiz, includingPropertiesForKeys: nil)) ?? [] where !emUso.contains(v.lastPathComponent) {
+                let dentro = (try? fm.contentsOfDirectory(at: v, includingPropertiesForKeys: nil)) ?? []
+                let quando = dentro.map(mexida).reduce(mexida(v), max)
+                if agora.timeIntervalSince(quando) > (guardadas.contains(v.lastPathComponent) ? 86400 : 3600) { try? fm.removeItem(at: v) }
+            }
+        }
+    }
+
+    /// A copia que vinha do Windows nao vai terminar: nao deixa o pedaco no disco.
+    private func largar() {
+        guard let r = rec else { return }
+        rec = nil
+        try? r.h?.close(); try? fm.removeItem(at: r.pasta)
     }
 
     func parar() {
         fila.async { [self] in
-            try? rec?.h?.close(); rec = nil
+            largar()
             try? env?.h?.close(); env = nil
             oferta = nil
         }
@@ -56,7 +83,7 @@ final class Transferencias {
             bombear()
         case Msg.arqCancelar:
             try? env?.h?.close(); env = nil
-            if let r = rec { try? r.h?.close(); try? fm.removeItem(at: r.pasta); rec = nil }
+            largar()
         default: break
         }
     }
@@ -64,20 +91,20 @@ final class Transferencias {
     // MARK: Windows -> Mac
 
     private func comecar(_ d: Data) {
-        try? rec?.h?.close(); rec = nil
+        largar()
         guard let l = try? JSONDecoder().decode(ListaArq.self, from: d) else { erro(Idioma.aviso("Lista de arquivos inválida.")); return }
         let pasta = raiz.appendingPathComponent(UUID().uuidString, isDirectory: true)
         do {
             try fm.createDirectory(at: pasta, withIntermediateDirectories: true)
             for i in l.itens {
                 let partes = i.nome.split(separator: "/", omittingEmptySubsequences: false)
-                guard i.tam >= 0, !partes.isEmpty, !partes.contains(where: { $0.isEmpty || $0 == "." || $0 == ".." || $0.contains("\0") }) else { erro(Idioma.aviso("Nome de arquivo inválido.")); return }
+                guard i.tam >= 0, !partes.isEmpty, !partes.contains(where: { $0.isEmpty || $0 == "." || $0 == ".." || $0.contains("\0") }) else { try? fm.removeItem(at: pasta); erro(Idioma.aviso("Nome de arquivo inválido.")); return }
             }
             let livre = (try? raiz.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]))?.volumeAvailableCapacityForImportantUsage ?? .max
             guard l.itens.reduce(0, { $0 + $1.tam }) < livre else { try? fm.removeItem(at: pasta); erro(Idioma.aviso("Não há espaço no Mac.")); return }
             rec = (l, pasta, -1, 0, nil)
             try avancar()
-        } catch { rec = nil; erro(error.localizedDescription) }
+        } catch { largar(); erro(error.localizedDescription) }
     }
 
     /// Abre o proximo arquivo com conteudo, criando pastas e arquivos vazios no caminho.
@@ -109,13 +136,14 @@ final class Transferencias {
                 if rec!.falta == 0 { try avancar() }
             }
             enviar(Msg.arqAckMac, id4(id))
-        } catch { try? rec?.h?.close(); rec = nil; erro(Idioma.aviso("Falha ao gravar no Mac:") + " \(error.localizedDescription)") }
+        } catch { largar(); erro(Idioma.aviso("Falha ao gravar no Mac:") + " \(error.localizedDescription)") }
     }
 
     private func terminar(_ id: UInt32) {
         guard let r = rec, r.lista.id == id else { return }
+        guard r.i >= r.lista.itens.count else { largar(); erro(Idioma.aviso("A cópia chegou incompleta.")); return }
         rec = nil
-        guard r.i >= r.lista.itens.count else { try? r.h?.close(); erro(Idioma.aviso("A cópia chegou incompleta.")); return }
+        guardadas = [r.pasta.lastPathComponent] // as anteriores sairam da area de transferencia
         let topo = r.lista.itens.filter { !$0.nome.contains("/") }.map { r.pasta.appendingPathComponent($0.nome) as NSURL }
         log("arquivos recebidos: \(r.lista.itens.count)")
         if r.lista.imagem == true, let u = topo.first as URL?, let png = try? Data(contentsOf: u) { try? fm.removeItem(at: r.pasta); aoColocarImagem(png, id4(id)) } else { aoColocar(topo, id4(id)) }

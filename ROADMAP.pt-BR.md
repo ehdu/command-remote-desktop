@@ -13,7 +13,6 @@
 - [ ] Som comprimido, para gastar menos dados
 - [ ] Arrastar arquivos para dentro da janela
 - [ ] Melhor comportamento em redes móveis fracas
-- [ ] Duas pessoas no mesmo Mac, cada uma na sua conta (precisa de pesquisa: o macOS pode não permitir captura e teclado em uma sessão em segundo plano)
 - [ ] Acordar um Mac em repouso
 - [ ] Mais idiomas
 - [ ] App do Windows assinado, por um programa gratuito para código aberto
@@ -30,6 +29,7 @@ Isso vai ser feito. Ainda não foi por um único motivo: custo. A Apple cobra US
 - Microfone do PC no Mac
 
 ## Feito
+- [x] Você escolhe se o Mac bloqueia na hora ou espera quando a rede cai
 - [x] O app do Windows avisa quando há uma versão nova
 - [x] O Mac é bloqueado mesmo se o app dele fechar ou cair no meio de uma sessão
 - [x] A lista de Macs resiste a um arquivo estragado, e o vídeo volta depois de a placa reiniciar

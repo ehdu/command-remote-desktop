@@ -2,6 +2,22 @@
 
 What changed in each version. / O que mudou em cada versão.
 
+## 0.0.22
+
+**English**
+- You choose what happens when the network drops: the Mac locks at once, or waits 1 or 5 minutes for you. It also notices the drop sooner, in about 8 seconds.
+- Copying files gets less in the way of the mouse, sound and picture when you are away from home. On weak mobile networks the copy itself may take longer.
+- Pasting a large copy from a Mac menu works in more places, such as Finder, without having to paste again.
+- Interrupted copies no longer leave files behind on the Mac, and old ones are removed without reopening the app.
+- The licenses of the components inside the Windows app now come with it.
+
+**Português**
+- Você escolhe o que acontece quando a rede cai: o Mac bloqueia na hora, ou espera 1 ou 5 minutos você voltar. Ele também percebe a queda mais cedo, em cerca de 8 segundos.
+- Copiar arquivos atrapalha menos o mouse, o som e a imagem quando você está fora de casa. Em redes móveis fracas, a cópia em si pode demorar mais.
+- Colar uma cópia grande pelo menu do Mac funciona em mais lugares, como o Finder, sem precisar colar de novo.
+- Cópias interrompidas não deixam mais arquivos no Mac, e as antigas são apagadas sem reabrir o app.
+- As licenças dos componentes dentro do app do Windows agora vão junto com ele.
+
 ## 0.0.21
 
 **English**

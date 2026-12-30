@@ -15,7 +15,7 @@ final class Servidor {
     private var colarPreso: CGPoint?
     private var menuDoBotaoDireito: CGPoint? // onde abriram o menu; vazio = menu la de cima
     private var menuPreso: CGPoint?
-    private var embaixo: AXUIElement?
+    private var embaixo: MenuColar.Lugar?
 
     private func marcarEspera() {
         colarPreso = nil
@@ -37,11 +37,14 @@ final class Servidor {
                 colarPreso = entrada.ponteiro; menuPreso = menuDoBotaoDireito
                 entrada.toque(53) // Esc
                 let onde = menuPreso, c = cliente
-                fila.asyncAfter(deadline: .now() + 0.35) { [self] in // o menu some aos poucos
-                    guard c === cliente, colarPreso != nil else { return }
-                    embaixo = onde.flatMap { MenuColar.elemento($0) }
-                    enviar(Msg.colarMenu, Data())
+                func ver(_ vez: Int) { // o menu some aos poucos
+                    fila.asyncAfter(deadline: .now() + (vez == 0 ? 0.35 : 0.1)) { [self] in
+                        guard c === cliente, colarPreso != nil else { return }
+                        embaixo = onde.flatMap { MenuColar.lugar($0) }
+                        if embaixo?.ehMenu == true && vez < 5 { ver(vez + 1) } else { enviar(Msg.colarMenu, Data()) }
+                    }
                 }
+                ver(0)
                 return
             }
             // Botao direito, ou Control + clique, abre o menu ali. Qualquer outro clique e o menu Editar, la em cima.
@@ -58,7 +61,8 @@ final class Servidor {
         if entrada.apertando { if vez < 50 { depois(0.1) { [self] in soltarColar(vez + 1) } } else { desistirDoMenu("mouse apertado") }; return }
         guard let r = menuPreso else { colarPreso = nil; entrada.colar(); log("colou pelo teclado"); return } // menu Editar: e o mesmo que Command+V
         // Mudaram de janela enquanto a copia vinha: nao cola no lugar errado.
-        guard let antes = embaixo, let agora = MenuColar.elemento(r), CFEqual(antes, agora) else { desistirDoMenu("o lugar mudou"); return }
+        let agora = MenuColar.lugar(r)
+        guard let antes = embaixo, let agora, MenuColar.mesmo(antes, agora) else { desistirDoMenu("o lugar mudou: \(embaixo?.papel ?? "nada") -> \(agora?.papel ?? "nada"), mesma janela: \(embaixo?.janela == agora?.janela)"); return }
         let volta = entrada.ponteiro
         entrada.voltar(a: r); entrada.botao(1, true); entrada.botao(1, false)
         func achar(_ n: Int) {
@@ -91,6 +95,8 @@ final class Servidor {
     private var fundo: Data?
     private var telaPronta = false, mudouEm = 0.0, avisoTela = 0, retomadas = 0, retomando = false, monitores: [CGDirectDisplayID] = []
     private var querCopiar = true, querBloquear = false, querApagar = false, apagado = false, saiuDeProposito = false
+    private var tolerancia = ESPERA_QUEDA // segundos para voltar depois de uma queda; 0 = bloqueia ja
+    private var silencio = 0 // segundos sem ouvir o Windows, que da sinal a cada segundo
     private var pausado = false // a janela no Windows esta minimizada: som e conexao seguem, imagem nao
     // Imagem espera aqui, e nao dentro da conexao: assim som, cursor e respostas passam na frente dela.
     private var saida = FilaDeSaida(), saindo = false
@@ -174,7 +180,8 @@ final class Servidor {
             aCada(5) { [unowned self] in if cliente != nil, let r = video.resumo() { log("5s: \(r) \(ritmo.resumo())") } }
             aCada(1.0 / 30) { [unowned self] in verCursor() }
             aCada(0.4) { [unowned self] in verTextoCopiado() }
-            aCada(1) { [unowned self] in manterApagado(); conferirMesa() }
+            aCada(1) { [unowned self] in manterApagado(); conferirMesa(); ouvirSilencio() }
+            aCada(600) { [unowned self] in arquivos.limpar() }
         }
         CGDisplayRegisterReconfigurationCallback({ _, _, eu in
             Unmanaged<Servidor>.fromOpaque(eu!).takeUnretainedValue().telasMudaram()
@@ -276,6 +283,7 @@ final class Servidor {
     private func tratar(_ c: NWConnection, _ tipo: UInt8, _ d: Data) {
         if tipo == Msg.entrar { if c !== cliente { login(c, d) }; return }
         guard c === cliente else { c.cancel(); return }
+        silencio = 0
         switch tipo {
         case Msg.mover where d.count == 4: entrada.mover(d.u16(0), d.u16(2))
         case Msg.botao where d.count == 6:
@@ -337,7 +345,7 @@ final class Servidor {
                 guard ok else { log("login recusado de \(c.endpoint)"); self.recusar(c, Idioma.aviso("Usuário ou senha incorretos.")); return }
                 self.falhas[origem] = nil; self.jaEntraram.insert(origem)
                 self.video.comSom = j["som"] != "0"
-                self.aceitar(c, Int(j["maxMbps"] ?? "") ?? 80, j["tela"] ?? "", bloquear: j["bloquear"] == "1")
+                self.aceitar(c, Int(j["maxMbps"] ?? "") ?? 80, j["tela"] ?? "", bloquear: j["bloquear"] == "1", tolerancia: j["tolerancia"].flatMap { Double($0) }.map { min(max($0, 0), 300) } ?? ESPERA_QUEDA)
                 if c === self.cliente {
                     self.querCopiar = j["copiar"] != "0"
                     self.querApagar = j["apagar"] == "1"
@@ -371,16 +379,16 @@ final class Servidor {
         c.send(content: pacote(Msg.resposta, Data([0]) + Data(motivo.utf8)), completion: .contentProcessed { _ in c.cancel() })
     }
 
-    private func aceitar(_ c: NWConnection, _ maxMbps: Int, _ tela: String, bloquear: Bool) {
+    private func aceitar(_ c: NWConnection, _ maxMbps: Int, _ tela: String, bloquear: Bool, tolerancia: Double) {
         guard c.state == .ready else { return }
         guard permitindo else { recusar(c, Idioma.aviso("O acesso remoto foi desligado neste Mac.")); return }
         #if !TESTE
         guard CGPreflightScreenCaptureAccess() else { recusar(c, Idioma.aviso("Libere a Gravação de Tela para o Command Remote Desktop, nos Ajustes do Mac.")); return }
         #endif
-        if let antigo = cliente { encerrar(antigo); recusar(antigo, Idioma.aviso("Outro computador se conectou a este Mac.")) }
+        if let antigo = cliente { encerrar(antigo, trocando: true); recusar(antigo, Idioma.aviso("Outro computador se conectou a este Mac.")) }
         cliente = c
         // Antes de tudo: se o app cair ja no comeco, quem abrir depois sabe que tem de bloquear.
-        querBloquear = bloquear
+        querBloquear = bloquear; self.tolerancia = tolerancia; silencio = 0
         if bloquear { Pendencia.marcar() } else { Pendencia.limpar() }
         video.escondendo = false; video.segurando = false; video.telaCerta = nil
         saiuDeProposito = false
@@ -466,7 +474,15 @@ final class Servidor {
         _ = foi.wait(timeout: .now() + 4)
     }
 
-    private func encerrar(_ c: NWConnection) {
+    /// O Wi-Fi caiu ou o PC dormiu: o macOS levaria uns 15 segundos para perceber sozinho.
+    private func ouvirSilencio() {
+        guard let c = cliente else { return }
+        silencio += 1
+        if silencio == 8 { log("o Windows parou de responder"); c.cancel(); encerrar(c) }
+    }
+
+    /// `trocando`: outra conexao, talvez a mesma pessoa voltando, assume agora. Bloquear aqui fecharia a tela na cara dela.
+    private func encerrar(_ c: NWConnection, trocando: Bool = false) {
         guard c === cliente else { return }
         cliente = nil
         if let u = video.paraFundo { DispatchQueue.global(qos: .utility).async { if let d = Fundo.desfocar(CIImage(cvPixelBuffer: u)) { self.fila.async { self.fundo = d } } } }
@@ -476,12 +492,12 @@ final class Servidor {
         IOPMAssertionRelease(energia)
         if let a = atividade { ProcessInfo.processInfo.endActivity(a); atividade = nil }
         log("desconectado")
-        // Fechou a janela: bloqueia ja. Queda: espera, para quem reconectar achar tudo como estava.
+        // Fechou a janela: bloqueia ja. Queda: espera o que a pessoa escolheu, para quem reconectar achar tudo como estava.
         saidaTela += 1
         let s = saidaTela
-        let jaGuardou = saiuDeProposito
+        let jaGuardou = saiuDeProposito || tolerancia == 0 && !trocando
         if jaGuardou { guardarMac(s) {} }
-        fila.asyncAfter(deadline: .now() + ESPERA_QUEDA) { [weak self] in
+        fila.asyncAfter(deadline: .now() + (jaGuardou || trocando ? ESPERA_QUEDA : tolerancia)) { [weak self] in
             guard let self, s == self.saidaTela, self.cliente == nil else { return }
             // Ja bloqueou ao fechar. Bloquear de novo derrubaria quem entrou depois, por outro programa ou sentado no Mac.
             if jaGuardou { self.telaVirtual = nil; return }

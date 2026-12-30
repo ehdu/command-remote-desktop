@@ -21,6 +21,14 @@ public sealed class ConfigTestes : IDisposable
     }
     static string[] Lidos() => [.. Config.Ler().Maquinas.Select(m => m.Endereco)];
 
+    [Fact]
+    public void QuemJaUsavaContinuaComUmMinuto()
+    {
+        Directory.CreateDirectory(Registro.Pasta);
+        File.WriteAllText(Arquivo, """{"Maquinas": [{"Endereco": "mac1", "Bloquear": true}]}""");
+        Assert.Equal(60, Config.Ler().Maquinas[0].Tolerancia);
+    }
+
     [Fact] public void PrimeiraVezComecaVazia() => Assert.Empty(Lidos());
 
     [Fact]

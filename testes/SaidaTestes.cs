@@ -45,7 +45,8 @@ public class SaidaTestes
         }
         return (fila, bits / 10_000 / (mbps * 1000), p.Tamanho);
     }
-    [Fact] public void RedeLentaUsaPedacosPequenos() { var (fila, uso, _) = Copiar(10, 40); Assert.True(fila < 350 && uso > 0.9, $"{fila} {uso}"); }
+    [Fact] public void RedeLentaUsaPedacosPequenos() { var (fila, uso, _) = Copiar(10, 40); Assert.True(fila < 100 && uso > 0.9, $"{fila} {uso}"); }
+    [Fact] public void CopiaDeForaNaoAtrasaOMouse() { var (fila, uso, _) = Copiar(50, 13); Assert.True(fila < 60 && uso > 0.9, $"{fila} {uso}"); }
     [Fact] public void RedeDeCasaUsaOMaior() { var (_, uso, t) = Copiar(900, 2); Assert.Equal(Pedacos.Maior, t); Assert.True(uso > 0.9, $"{uso}"); }
     [Fact] public void RedeLongeNaoFicaPresaNosPequenos() => Assert.Equal(Pedacos.Maior, Copiar(500, 250).Tamanho);
 }

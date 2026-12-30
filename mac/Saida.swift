@@ -16,21 +16,23 @@ struct FilaDeSaida {
 }
 
 /// Tamanho de cada pedaco de arquivo. Ha sempre ate `janela` deles a caminho: numa rede lenta, pedacos grandes fariam fila na frente da imagem e do som.
-/// Cresce enquanto as confirmacoes voltam logo e encolhe quando elas demoram bem mais que o normal desta rede. E a mesma conta de windows/Saida.cs.
+/// Cresce ate a rede comecar a fazer fila e encolhe quando a fila passa disso. De cada rodada vale a volta mais rapida: a oscilacao da rede atrasa umas, a fila atrasa todas.
+/// E a mesma conta de windows/Saida.cs.
 final class Pedacos {
     static let janela = 8, menor = 8 * 1024, maior = 128 * 1024
-    private var saidas: [Double] = [], normal = Double.infinity, soma = 0.0, voltas = 0
+    private var saidas: [Double] = [], normal = Double.infinity, melhor = Double.infinity, voltas = 0
     private(set) var tamanho = 16 * 1024
 
     func saiu(_ agora: Double) { saidas.append(agora) }
     func chegou(_ agora: Double) {
         guard !saidas.isEmpty else { return }
         let a = agora - saidas.removeFirst()
-        normal = min(normal, a); soma += a; voltas += 1
+        normal = min(normal, a); melhor = min(melhor, a); voltas += 1
         guard voltas >= Self.janela else { return } // uma decisao por janela: antes disso, o que volta ainda e do tamanho anterior
-        let espera = soma / Double(voltas) - normal
-        soma = 0; voltas = 0
-        if espera < 0.08 { tamanho = min(Self.maior, tamanho * 3 / 2) }
-        else if espera > 0.2 { tamanho = max(Self.menor, tamanho * 6 / 10) }
+        let fila = melhor - normal
+        melhor = .infinity; voltas = 0
+        if fila < 0.012 { tamanho = min(Self.maior, tamanho * 3 / 2) }
+        else if fila < 0.03 { tamanho = min(Self.maior, tamanho * 11 / 10) }
+        else if fila > 0.06 { tamanho = max(Self.menor, tamanho * 6 / 10) }
     }
 }

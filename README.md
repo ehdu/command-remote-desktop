@@ -12,7 +12,7 @@
 
 Command Remote Desktop has two parts: a small app on the **Mac** you want to reach, and a single `.exe` on the **Windows** PC in front of you. They talk directly and encrypted, on your home network or over a VPN of yours such as [Tailscale](https://tailscale.com). The app needs no account; Tailscale, if you use it, has its own.
 
-> **Status: early (0.0.21).** Tested on few machines.
+> **Status: early (0.0.22).** Tested on few machines.
 
 ## Features
 
@@ -35,7 +35,7 @@ Command Remote Desktop has two parts: a small app on the **Mac** you want to rea
 - Encrypted connection (TLS). Windows checks the Mac's identity before sending the password
 - Signs in with your Mac account and unlocks the Mac for you
 - Turns the Mac's own monitor black while you are connected
-- Locks the Mac when you disconnect (one minute of tolerance if the network drops), and also if the Mac app quits midway
+- Locks the Mac when you disconnect (if the network drops, you choose how long it waits for you), and also if the Mac app quits midway
 
 **Comfort**
 - Reconnects by itself after a network drop
@@ -159,7 +159,7 @@ With the app pinned to the taskbar, right-click it to see your recent Macs. One 
 | | Mac sound | Play the Mac's sound on the PC |
 | | Key combinations | Where Windows key combinations go |
 | | Clipboard | Share copied text, pictures and files |
-| Advanced | Lock when I disconnect | Lock the Mac when you disconnect |
+| Advanced | Lock when I disconnect | Closing the window locks the Mac at once. If the network drops, it can lock at once too, or wait 1 or 5 minutes for you to come back. "Never lock" turns it off |
 | | Black out the Mac's monitor | Keep it black while you use the Mac |
 | | App theme | Same as Windows, light or dark |
 | | Tell me about new versions | Asks GitHub once a day and shows a link. Installs nothing |
@@ -212,4 +212,4 @@ Ideas, bug reports and pull requests are welcome, in English or Portuguese. See 
 
 ## License
 
-[MIT](LICENSE). Not affiliated with Apple, Microsoft or Tailscale. Their names belong to their owners.
+[MIT](LICENSE). Not affiliated with Apple, Microsoft or Tailscale. Their names belong to their owners. The Windows app includes [components by others](THIRD-PARTY-NOTICES.txt), also under open licenses.

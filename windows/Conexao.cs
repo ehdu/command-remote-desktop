@@ -71,7 +71,7 @@ sealed class Conexao : IDisposable
 
     /// Conecta, confere se e o Mac certo e so entao faz login. Devolve um aviso do Mac, ou vazio. Lanca excecao com o motivo se for recusado.
     /// `identidade` = a impressao guardada deste Mac; vazia na primeira vez, e ai para antes da senha com MacNovo.
-    public async Task<string> Entrar(string identidade, string endereco, string usuario, string senha, int maxMbps, bool som, string tela = "", bool bloquear = false, bool apagar = false, bool copiar = true)
+    public async Task<string> Entrar(string identidade, string endereco, string usuario, string senha, int maxMbps, bool som, string tela = "", bool bloquear = false, bool apagar = false, bool copiar = true, int tolerancia = 60)
     {
         using var limite = new CancellationTokenSource(TimeSpan.FromSeconds(12));
         IPAddress? ip = null; string veio = "";
@@ -89,7 +89,7 @@ sealed class Conexao : IDisposable
                 RemoteCertificateValidationCallback = (_, c, _, _) => { veio = c == null ? "" : Convert.ToHexString(SHA256.HashData(c.GetRawCertData())); return veio != "" && (identidade == "" || veio == identidade); },
             }, limite.Token);
             if (identidade == "") throw new MacNovo(veio);
-            var login = JsonSerializer.SerializeToUtf8Bytes(new Dictionary<string, string> { ["usuario"] = usuario, ["senha"] = senha, ["maxMbps"] = (maxMbps > 0 ? maxMbps : Rede.Inicial).ToString(), ["som"] = som ? "1" : "0", ["tela"] = tela, ["idioma"] = Idioma.Atual, ["bloquear"] = bloquear ? "1" : "0", ["apagar"] = apagar ? "1" : "0", ["copiar"] = copiar ? "1" : "0", ["protocolo"] = Protocolo.Atual.ToString(), ["versao"] = Protocolo.Versao });
+            var login = JsonSerializer.SerializeToUtf8Bytes(new Dictionary<string, string> { ["usuario"] = usuario, ["senha"] = senha, ["maxMbps"] = (maxMbps > 0 ? maxMbps : Rede.Inicial).ToString(), ["som"] = som ? "1" : "0", ["tela"] = tela, ["idioma"] = Idioma.Atual, ["bloquear"] = bloquear ? "1" : "0", ["tolerancia"] = tolerancia.ToString(), ["apagar"] = apagar ? "1" : "0", ["copiar"] = copiar ? "1" : "0", ["protocolo"] = Protocolo.Atual.ToString(), ["versao"] = Protocolo.Versao });
             await rede.WriteAsync(Pacote(Msg.Entrar, login), limite.Token);
             var cab = new byte[5];
             await rede.ReadExactlyAsync(cab, limite.Token);
