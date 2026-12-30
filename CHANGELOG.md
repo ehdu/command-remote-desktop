@@ -2,6 +2,20 @@
 
 What changed in each version. / O que mudou em cada versão.
 
+## 0.0.23
+
+**English**
+- Other programs on the Mac can no longer slip code into the app to use its screen and keyboard permissions.
+- Files copied together from the Mac whose names would become the same on Windows, such as `Photo.png` and `photo.png`, now all arrive: the second one gets a number. Before, one replaced the other without warning.
+- Closing the window at the moment it reconnects now tells the Mac, so it locks at once.
+- If the Mac fails to lock, it keeps trying, and its monitor only comes back on after it locks.
+
+**Português**
+- Outros programas do Mac não conseguem mais pôr código dentro do app para usar as permissões de tela e teclado dele.
+- Arquivos copiados juntos do Mac que ficariam com o mesmo nome no Windows, como `Foto.png` e `foto.png`, agora chegam todos: o segundo ganha um número. Antes, um substituía o outro sem avisar.
+- Fechar a janela bem na hora em que ela reconecta agora avisa o Mac, que bloqueia na hora.
+- Se o Mac não conseguir bloquear, ele continua tentando, e o monitor dele só volta a acender depois de bloquear.
+
 ## 0.0.22
 
 **English**

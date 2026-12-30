@@ -114,6 +114,56 @@ public sealed class ConexaoTestes : IDisposable
         Assert.Equal(Senha, veio); Assert.Equal(dados, bytes); Assert.InRange(maior, 16 * 1024 + 1, Pedacos.Maior);
     }
 
+    /// Quatro arquivos no Mac tem de ser quatro aqui, cada um com o seu conteudo.
+    [Fact]
+    public async Task NomesParecidosChegamTodos()
+    {
+        string[] nomes = ["nota:1.txt", "nota?1.txt", "Foto.png", "foto.png"];
+        var mac = Task.Run(async () =>
+        {
+            using var t = await porta.AcceptTcpClientAsync(); using var s = new SslStream(t.GetStream());
+            await s.AuthenticateAsServerAsync(certificado);
+            await Ler(s); await Mandar(s, Msg.Resposta, [1]);
+            await Mandar(s, Msg.ArqOferta, JsonSerializer.SerializeToUtf8Bytes(new ListaArq(7, [.. nomes.Select(n => new ItemArq(n, 1, false))])));
+            while ((await Ler(s)).Tipo != Msg.ArqPedir) { }
+            await Mandar(s, Msg.ArqDadosMac, [0, 0, 0, 7, .. "1234"u8]);
+            await Mandar(s, Msg.ArqFimMac, [0, 0, 0, 7]);
+            try { while (true) await Ler(s); } catch (IOException) { }
+        });
+        var chegou = new TaskCompletionSource<List<string>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using (var c = Nova())
+        {
+            await Entrar(c, Identidade);
+            using var a = new Arquivos(c);
+            a.AoOferecer += _ => a.Baixar(); a.AoChegarNoWindows += (l, _) => chegou.TrySetResult(l); a.AoFalhar += m => chegou.TrySetException(new Exception(m));
+            c.Iniciar();
+            var l = await chegou.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            try { Assert.Equal(["1", "2", "3", "4"], l.Select(File.ReadAllText)); Assert.Equal(4, Directory.GetFiles(Path.GetDirectoryName(l[0])!).Length); }
+            finally { Directory.Delete(Path.GetDirectoryName(l[0])!, true); }
+        }
+        await mac.WaitAsync(TimeSpan.FromSeconds(10));
+    }
+
+    /// Fechar a janela bem quando a reconexao completa. A janela nunca aparece; o caminho e o de verdade.
+    [Fact]
+    public async Task FecharDuranteAReconexaoAvisaOMac()
+    {
+        var mac = Task.Run(async () =>
+        {
+            using var t = await porta.AcceptTcpClientAsync(); using var s = new SslStream(t.GetStream());
+            await s.AuthenticateAsServerAsync(certificado);
+            await Ler(s); await Mandar(s, Msg.Resposta, [1]);
+            try { while (true) if ((await Ler(s)).Tipo == Msg.Sair) return true; } catch (IOException) { return false; }
+        });
+        var pronta = new TaskCompletionSource<Conexao>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var janela = new TelaSessao(null, "teste", null, new Maquina { Som = false }, () => pronta.Task);
+        typeof(TelaSessao).GetMethod("Caiu", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.Invoke(janela, ["queda", false]);
+        var c = Nova(); await Entrar(c, Identidade);
+        janela.Dispose();
+        pronta.SetResult(c);
+        Assert.True(await mac.WaitAsync(TimeSpan.FromSeconds(10)), "o Mac nao recebeu a despedida");
+    }
+
     /// Fechar a janela no meio de uma copia: sem a despedida, o Mac acha que a rede caiu e fica um minuto aberto antes de bloquear.
     [Fact]
     public async Task FecharNoMeioDaCopiaAvisaOMac()

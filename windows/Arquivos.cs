@@ -24,6 +24,7 @@ sealed class Arquivos : IDisposable
 
     ListaArq? oferta;
     string pasta = "";
+    string[] nomes = []; // onde cada item da oferta fica dentro da pasta
     int indice;
     long falta, recebidos;
     FileStream? aberto;
@@ -72,7 +73,7 @@ sealed class Arquivos : IDisposable
                     case Msg.ArqFimMac when baixando && id == oferta?.id:
                         if (indice < oferta.itens.Count) throw new IOException(T("a cópia chegou incompleta"));
                         baixando = false;
-                        AoChegarNoWindows?.Invoke(oferta.itens.Where(i => !i.nome.Contains('/')).Select(i => Destino(i.nome)).ToList(), oferta.imagem);
+                        AoChegarNoWindows?.Invoke(oferta.itens.Zip(nomes).Where(p => !p.First.nome.Contains('/')).Select(p => Destino(p.Second)).ToList(), oferta.imagem);
                         break;
                     case Msg.ArqAckMac: if (id == ultimoId) pedacos?.Chegou(Agora); try { janela.Release(); } catch (SemaphoreFullException) { } break;
                     case Msg.ArqPronto when id == ultimoId: ultimoId = 0; Interlocked.Exchange(ref esperaAte, 0); AoChegarNoMac?.Invoke(); break;
@@ -123,6 +124,7 @@ sealed class Arquivos : IDisposable
             if (oferta == null || baixando) return;
             try
             {
+                nomes = Nomes(oferta.itens);
                 pasta = Path.Combine(Raiz, Guid.NewGuid().ToString("N"));
                 Directory.CreateDirectory(pasta);
                 indice = -1; falta = 0; recebidos = 0; baixando = true;
@@ -136,10 +138,10 @@ sealed class Arquivos : IDisposable
     static readonly char[] ruins = Path.GetInvalidFileNameChars();
     static readonly HashSet<string> reservados = new(StringComparer.OrdinalIgnoreCase) { "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9" };
 
-    /// Nome do Mac -> caminho valido no Windows, sempre dentro da pasta temporaria.
+    /// Nome ja limpo -> caminho completo, sempre dentro da pasta temporaria.
     string Destino(string nome)
     {
-        var c = Path.GetFullPath(Path.Combine([pasta, .. Limpo(nome)]));
+        var c = Path.GetFullPath(Path.Combine(pasta, nome));
         if (!c.StartsWith(pasta + Path.DirectorySeparatorChar)) throw new IOException(T("nome de arquivo inválido"));
         return c;
     }
@@ -150,6 +152,44 @@ sealed class Arquivos : IDisposable
             return reservados.Contains(s.Split('.')[0]) ? "_" + s : s;
         }).ToArray();
 
+    /// Nomes diferentes no Mac podem virar o mesmo aqui ("a:1" e "a?1", "Foto" e "foto"): o segundo ganha " (2)", em vez de apagar o primeiro.
+    /// Um caminho por item, na mesma ordem. O que esta dentro de uma pasta que mudou de nome vai junto com ela.
+    public static string[] Nomes(IReadOnlyList<ItemArq> itens)
+    {
+        var usados = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var vezes = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        var pastas = new Dictionary<string, string>(); // pasta no Mac -> pasta aqui
+        var deduzidas = new HashSet<string>();         // pastas que ainda nao vieram na lista, so um item de dentro delas
+        string Livre(string dentro, string nome, bool pasta)
+        {
+            var c = Path.Combine(dentro, nome);
+            if (usados.Add(c)) return c;
+            var fim = pasta ? "" : Path.GetExtension(nome);
+            if (fim.Length == nome.Length) fim = ""; // ".gitignore" nao e so extensao
+            int n = vezes.GetValueOrDefault(c, 1);
+            string novo;
+            do novo = Path.Combine(dentro, $"{nome[..^fim.Length]} ({++n}){fim}"); while (!usados.Add(novo));
+            vezes[c] = n;
+            return novo;
+        }
+        var saida = new string[itens.Count];
+        for (int i = 0; i < saida.Length; i++)
+        {
+            var partes = itens[i].nome.Split('/'); var limpas = Limpo(itens[i].nome);
+            string mac = "", aqui = "";
+            for (int p = 0; p < partes.Length - 1; p++)
+            {
+                mac += partes[p] + "/";
+                if (!pastas.TryGetValue(mac, out var ja)) { pastas[mac] = ja = Livre(aqui, limpas[p], true); deduzidas.Add(mac); }
+                aqui = ja;
+            }
+            mac += partes[^1] + "/";
+            saida[i] = itens[i].pasta && deduzidas.Remove(mac) ? pastas[mac] : Livre(aqui, limpas[^1], itens[i].pasta);
+            if (itens[i].pasta) pastas[mac] = saida[i];
+        }
+        return saida;
+    }
+
     void Avancar()
     {
         while (falta == 0)
@@ -157,7 +197,7 @@ sealed class Arquivos : IDisposable
             aberto?.Dispose(); aberto = null;
             if (++indice >= oferta!.itens.Count) return;
             var i = oferta.itens[indice];
-            var c = Destino(i.nome);
+            var c = Destino(nomes[indice]);
             if (i.pasta) { Directory.CreateDirectory(c); continue; }
             Directory.CreateDirectory(Path.GetDirectoryName(c)!);
             aberto = File.Create(c);

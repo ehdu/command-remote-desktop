@@ -2,11 +2,15 @@
 import AppKit
 
 enum Privacidade {
+    #if TESTE
+    private static var falhas = Int(ProcessInfo.processInfo.environment["BLOQUEIO_FALHA"] ?? "") ?? 0 // quantas vezes o bloqueio falha antes de dar certo
+    #endif
     static func bloqueado() -> Bool { (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool ?? false }
 
     /// O mesmo que o menu Apple > Bloquear Tela. `pronto` diz se bloqueou mesmo.
     static func bloquear(_ fila: DispatchQueue, _ pronto: @escaping (Bool) -> Void) {
         #if TESTE
+        if falhas > 0 { falhas -= 1; log("bloqueio falhou de mentira"); fila.async { pronto(false) }; return }
         log("BLOQUEARIA"); fila.async { pronto(true) }
         #else
         if bloqueado() { fila.async { pronto(true) }; return }

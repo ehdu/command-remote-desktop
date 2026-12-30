@@ -169,7 +169,7 @@ final class Servidor {
                 travando = true
                 Privacidade.bloquear(fila) { [self] ok in
                     log("o app fechou no meio de uma sessao: mac bloqueado: \(ok ? "sim" : "nao")")
-                    if ok { Pendencia.limpar() }
+                    if ok { Pendencia.limpar() } else { insistir(saidaTela) {} }
                     travando = false
                     abrirPorta()
                 }
@@ -496,13 +496,12 @@ final class Servidor {
         saidaTela += 1
         let s = saidaTela
         let jaGuardou = saiuDeProposito || tolerancia == 0 && !trocando
-        if jaGuardou { guardarMac(s) {} }
-        fila.asyncAfter(deadline: .now() + (jaGuardou || trocando ? ESPERA_QUEDA : tolerancia)) { [weak self] in
-            guard let self, s == self.saidaTela, self.cliente == nil else { return }
-            // Ja bloqueou ao fechar. Bloquear de novo derrubaria quem entrou depois, por outro programa ou sentado no Mac.
-            if jaGuardou { self.telaVirtual = nil; return }
-            self.guardarMac(s) { self.telaVirtual = nil }
+        func depois(_ espera: Double, _ f: @escaping (Servidor) -> Void) {
+            fila.asyncAfter(deadline: .now() + espera) { [weak self] in if let self, s == self.saidaTela, self.cliente == nil { f(self) } }
         }
+        // Quem bloqueou ao fechar nao bloqueia de novo: derrubaria quem entrou depois, por outro programa ou sentado no Mac.
+        if jaGuardou { guardarMac(s) { depois(ESPERA_QUEDA) { $0.telaVirtual = nil } } }
+        else { depois(trocando ? ESPERA_QUEDA : tolerancia) { eu in eu.guardarMac(s) { eu.telaVirtual = nil } } }
         mostrarPronto()
     }
 
@@ -512,9 +511,25 @@ final class Servidor {
         Privacidade.bloquear(fila) { [weak self] ok in
             log("mac bloqueado ao desconectar: \(ok ? "sim" : "nao")")
             guard let self, s == self.saidaTela, self.cliente == nil else { return }
-            if ok { Pendencia.limpar() }
+            guard ok else { self.insistir(s, depois); return }
+            Pendencia.limpar()
             self.devolverMonitor()
             depois()
+        }
+    }
+
+    /// Nao bloqueou: o monitor continua como esta (apagado, se a sessao pediu) e tenta de novo ate dar certo ou alguem conectar.
+    private func insistir(_ s: Int, _ depois: @escaping () -> Void) {
+        fila.asyncAfter(deadline: .now() + INSISTIR) { [weak self] in
+            guard let self, s == self.saidaTela, self.cliente == nil else { return }
+            Privacidade.bloquear(self.fila) { [weak self] ok in
+                guard let self, s == self.saidaTela, self.cliente == nil else { return }
+                guard ok else { self.insistir(s, depois); return } // sem escrever a cada vez: pode durar dias
+                log("mac bloqueado depois de insistir: sim")
+                Pendencia.limpar()
+                self.devolverMonitor()
+                depois()
+            }
         }
     }
 

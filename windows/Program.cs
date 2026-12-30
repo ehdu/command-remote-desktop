@@ -214,7 +214,7 @@ sealed class TelaSessao : Form
         {
             await Task.Delay(300);
             var n = await religar!();
-            if (IsDisposed) { n.Iniciar(); n.Despedir(); n.Dispose(); return; }
+            if (IsDisposed) { n.Largar(); return; }
             religando = false;
             Ligar(n);
         }
@@ -237,7 +237,7 @@ sealed class TelaSessao : Form
             try
             {
                 var c = await religar();
-                if (IsDisposed) { c.Dispose(); return; }
+                if (IsDisposed) { c.Largar(); return; }
                 religando = false;
                 avisoRede.Hide();
                 Ligar(c);

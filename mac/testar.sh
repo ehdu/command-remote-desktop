@@ -6,6 +6,16 @@ cd "$(dirname "$0")"
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 clang -c -fobjc-arc -O2 -mmacosx-version-min=14.0 TelaVirtual.m -o "$T/TelaVirtual.o"
 swiftc -O -D TESTE -swift-version 5 -target arm64-apple-macosx14.0 -import-objc-header TelaVirtual.h *.swift "$T/TelaVirtual.o" -o "$T/CommandRemoteTeste"
+# Mesma protecao do app de verdade: os testes abaixo rodam com ela, e codigo de fora nao pode entrar.
+codesign --force --sign - "$T/CommandRemoteTeste"
+echo '#include <unistd.h>
+__attribute__((constructor)) static void f(void) { write(1, "INVADIU", 7); _exit(0); }' > "$T/fora.c"
+clang -dynamiclib "$T/fora.c" -o "$T/fora.dylib"
+invadir() { DYLD_INSERT_LIBRARIES="$T/fora.dylib" "$T/CommandRemoteTeste" unidades 2>/dev/null || true; }
+[[ "$(invadir)" == *INVADIU* ]] || { echo "ERRO: a prova da invasao nao funciona mais"; exit 1; }
+codesign --force --options runtime --sign - "$T/CommandRemoteTeste"
+[[ "$(invadir)" != *INVADIU* ]] || { echo "ERRO: codigo de fora entrou no app"; exit 1; }
+echo "ok   codigo de fora nao entra no app"
 "$T/CommandRemoteTeste" unidades
 mkdir "$T/arquivos"; echo conteudo > "$T/arquivos/bom.txt"; echo conteudo > "$T/arquivos/preso.txt"
 "$T/CommandRemoteTeste" trava "$T/arquivos"

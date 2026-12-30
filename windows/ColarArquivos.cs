@@ -114,9 +114,8 @@ sealed class CopiaDoMac : IData, CopiaDoMac.IAssincrona
         this.fluxo = fluxo; this.comecar = comecar;
         var m = new MemoryStream(); var w = new BinaryWriter(m);
         w.Write(fluxo.Lista.itens.Count);
-        foreach (var i in fluxo.Lista.itens)
+        foreach (var (i, nome) in fluxo.Lista.itens.Zip(Arquivos.Nomes(fluxo.Lista.itens)))
         {
-            var nome = string.Join('\\', Arquivos.Limpo(i.nome));
             if (nome.Length > 259) throw new IOException(T("O caminho de um dos arquivos é comprido demais para o Windows."));
             w.Write(0x80004044u);                    // Unicode, janela de andamento, tamanho e atributos
             w.Write(new byte[32]);                   // clsid, icone e posicao

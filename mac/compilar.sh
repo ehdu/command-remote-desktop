@@ -41,7 +41,9 @@ swiftc -O -swift-version 5 -target arm64-apple-macosx14.0 -import-objc-header Te
 KC="$PWD/assinatura.keychain-db"
 security unlock-keychain -p "$(cat assinatura.senha)" "$KC"
 ID=$(security find-identity -p codesigning "$KC" | awk '/Command Remote Desktop Local/{print $2; exit}')
-codesign --force --sign "$ID" --keychain "$KC" --identifier local.command-remote-desktop "$APP"
+# runtime: sem isto, qualquer programa do Mac poe codigo dentro do app e usa as permissoes de tela e acessibilidade dele.
+codesign --force --options runtime --sign "$ID" --keychain "$KC" --identifier local.command-remote-desktop "$APP"
 codesign --verify --verbose "$APP"
+F=$(codesign -d --verbose=2 "$APP" 2>&1); [[ "$F" == *"(runtime)"* ]] || { echo "ERRO: assinado sem runtime"; exit 1; }
 codesign -d -r- "$APP"
 echo COMPILOU

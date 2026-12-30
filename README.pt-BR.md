@@ -12,7 +12,7 @@
 
 O Command Remote Desktop tem duas partes: um app pequeno no **Mac** que você quer acessar e um único `.exe` no **Windows** que está na sua frente. Os dois conversam direto e cifrado, na rede de casa ou por uma VPN sua, como o [Tailscale](https://tailscale.com). O app não pede conta; o Tailscale, se você usar, tem a dele.
 
-> **Situação: no começo (0.0.22).** Testado em poucas máquinas.
+> **Situação: no começo (0.0.23).** Testado em poucas máquinas.
 
 ## O que faz
 

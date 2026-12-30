@@ -281,6 +281,9 @@ sealed class Conexao : IDisposable
         if (leitor?.Join(5000) == false) Registro.Escrever("despedida sem resposta do Mac");
     }
 
+    /// Entrou, mas a janela fechou nesse meio tempo. So fechar pareceria uma queda, e o Mac ficaria aberto esperando a pessoa voltar.
+    public void Largar() { Iniciar(); Despedir(); Dispose(); }
+
     public void Dispose()
     {
         if (Interlocked.Exchange(ref fechada, 1) != 0) return;

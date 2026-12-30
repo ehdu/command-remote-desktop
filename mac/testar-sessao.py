@@ -130,6 +130,23 @@ confere("quem da sinal continua conectado", "desconectado" not in a.texto())
 confere("quem emudece cai, e o Mac bloqueia", a.esperar("parou de responder", 12) and a.esperar("BLOQUEARIA", 2))
 a.matar(signal.SIGTERM)
 
+a = App(BLOQUEIO_FALHA="3")
+s = entrar(bloquear="1", apagar="1"); ler(s); a.esperar("monitor apagado", 3)
+s.sendall(struct.pack(">BI", 18, 0)) # fechou a janela
+confere("bloqueio que falha e tentado de novo", a.esperar("bloqueado ao desconectar: nao", 3) and a.esperar("depois de insistir: sim", 5) and a.esperar("monitor aceso", 2))
+r = a.texto(); confere("e o monitor so acende depois de bloquear", r.count("de mentira") == 3 and r.count("BLOQUEARIA") == 1 and 0 <= r.find("BLOQUEARIA") < r.find("monitor aceso"))
+r = a.matar(signal.SIGTERM); confere("e a marca de bloqueio foi limpa", r.count("BLOQUEARIA") == 1)
+
+a = App(BLOQUEIO_FALHA="2")
+s = entrar(bloquear="1", tolerancia="0"); ler(s); a.esperar("conectado:", 3)
+s.sendall(struct.pack(">BI", 18, 0)); a.esperar("de mentira", 3)
+s = entrar(bloquear="1"); ler(s); time.sleep(2)
+confere("quem volta enquanto o Mac insiste nao e bloqueado", "BLOQUEARIA" not in a.texto())
+a.matar(signal.SIGKILL)
+a = App(BLOQUEIO_FALHA="2")
+confere("ao reabrir depois de uma queda, tambem insiste", a.abriu and a.esperar("depois de insistir: sim", 5))
+a.matar(signal.SIGTERM)
+
 a = App()
 s = entrar(protocolo="0"); t, d = ler(s); confere("versao antiga demais e recusada com motivo", t == 129 and d[:1] == b"\x00" and "Atualize" in d.decode())
 a.matar(signal.SIGTERM)

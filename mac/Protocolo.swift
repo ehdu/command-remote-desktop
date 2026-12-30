@@ -13,8 +13,10 @@ let BITRATE_MIN = 1_500_000
 let DE_FORA = 0.012 // segundos de ida e volta: acima disso a rede nao e a de casa
 #if TESTE
 let ESPERA_QUEDA = 3.0
+let INSISTIR = 0.5
 #else
 let ESPERA_QUEDA = 60.0 // tempo para reconectar depois de uma queda, antes de bloquear e devolver a tela
+let INSISTIR = 5.0 // entre uma tentativa de bloquear que falhou e a seguinte
 #endif
 
 enum Msg {

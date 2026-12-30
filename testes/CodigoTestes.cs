@@ -38,4 +38,22 @@ public class CodigoTestes
     [InlineData("fim. ", "fim")]
     [InlineData("..", "_")]
     public void NomeDoMacViraNomeDoWindows(string mac, string windows) => Assert.Equal([windows], Arquivos.Limpo(mac));
+
+    static string[] Nomes(params string[] mac) => Arquivos.Nomes([.. mac.Select(n => new ItemArq(n.TrimEnd('/'), 0, n.EndsWith('/')))]);
+
+    /// Antes, o segundo apagava o primeiro sem avisar.
+    [Fact]
+    public void NomesQueFicariamIguaisGanhamNumero()
+    {
+        Assert.Equal(["nota_1.txt", "nota_1 (2).txt", "nota_1 (3).txt", "Foto.png", "foto (2).png"], Nomes("nota:1.txt", "nota?1.txt", "nota*1.txt", "Foto.png", "foto.png"));
+        Assert.Equal(["a.txt", "a (2).txt", "a (2) (2).txt"], Nomes("a.txt", "A.txt", "a (2).txt").Select(n => n.ToLowerInvariant()));
+        Assert.Equal([".x", ".X (2)", "a", "a (2)"], Nomes(".x", ".X", "a", "a"));
+    }
+
+    [Fact]
+    public void OQueEstaNaPastaVaiJuntoComEla()
+    {
+        Assert.Equal(["v1.0", @"v1.0\a", "V1.0 (2)", @"V1.0 (2)\a", @"V1.0 (2)\A (2)", @"v1.0\b"], Nomes("v1.0/", "v1.0/a", "V1.0/", "V1.0/a", "V1.0/A", "v1.0/b"));
+        Assert.Equal([@"p\a", "p", @"p\b"], Nomes("p/a", "p/", "p/b")); // a pasta depois do que esta nela
+    }
 }
