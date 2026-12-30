@@ -49,7 +49,7 @@ sealed class MacSound : IDisposable
         if (t is < 8000 or > 192000 || c is < 1 or > 2) throw new InvalidDataException("unexpected sound format");
         Finish();
         rate = t; channels = c;
-        queue = new BufferedWaveProvider(new WaveFormat(t, 16, c)) { BufferDuration = TimeSpan.FromSeconds(1), DiscardOnBufferOverflow = true };
+        queue = new BufferedWaveProvider(new WaveFormat(t, 16, c), TimeSpan.FromSeconds(1)) { DiscardOnBufferOverflow = true };
         output = new WasapiOut(AudioClientShareMode.Shared, true, 40);
         output.Init(queue);
         output.Play();
