@@ -1,107 +1,107 @@
-// O app da barra de menus: junta o servidor, o menu e as janelas.
+// The menu bar app: puts together the server, the menu and the windows.
 import AppKit
 
 final class App: NSObject, NSApplicationDelegate {
-    private let servidor = Servidor()
+    private let server = MacServer()
     private var item: NSStatusItem!
-    private let menu = MenuDoMac()
-    private var desligando = false, sinais: [DispatchSourceSignal] = []
-    private let boasVindas = JanelaBoasVindas(), ajustes = JanelaAjustes()
-    /// Quem esta longe perderia o acesso: o app so volta quando alguem o abre no Mac ou o Mac reinicia.
+    private let menu = MacMenu()
+    private var shuttingDown = false, signals: [DispatchSourceSignal] = []
+    private let welcome = WelcomeWindow(), settings = SettingsWindow()
+    /// Whoever is far away would lose access: the app only returns when someone opens it on the Mac or the Mac restarts.
     func applicationShouldTerminate(_ s: NSApplication) -> NSApplication.TerminateReply {
-        #if !TESTE
-        if menu.estado == .conectado && !desligando {
+        #if !TESTING
+        if menu.state == .connected && !shuttingDown {
             let a = NSAlert()
-            a.messageText = Idioma.menu("Sair e perder o acesso a este Mac?")
-            a.informativeText = Idioma.menu("A conexão cai na hora, e ninguém entra de longe até alguém abrir o app na frente deste Mac. Para só encerrar a sessão, feche a janela no Windows.")
-            a.addButton(withTitle: Idioma.menu("Cancelar"))
-            a.addButton(withTitle: Idioma.menu("Sair mesmo assim")).hasDestructiveAction = true
+            a.messageText = Language.menu("Quit and lose access to this Mac?")
+            a.informativeText = Language.menu("The connection drops right away, and nobody can get in remotely until someone opens the app at this Mac. To just end the session, close the window on Windows.")
+            a.addButton(withTitle: Language.menu("Cancel"))
+            a.addButton(withTitle: Language.menu("Quit Anyway")).hasDestructiveAction = true
             NSApp.activate(ignoringOtherApps: true)
             guard a.runModal() == .alertSecondButtonReturn else { return .terminateCancel }
         }
         #endif
         return .terminateNow
     }
-    private static let chaveDesligado = "acessoDesligado"
-    /// A chave do menu. Fica como a pessoa deixou, mesmo se o app ou o Mac reiniciar.
-    private func ligar(_ sim: Bool) {
-        if !sim && menu.estado == .conectado {
+    private static let offKey = "acessoDesligado"
+    /// The menu's switch. Stays as the person left it, even if the app or the Mac restarts.
+    private func turnOn(_ yes: Bool) {
+        if !yes && menu.state == .connected {
             menu.menu.cancelTracking()
             let a = NSAlert()
-            a.messageText = Idioma.menu("Desligar o acesso remoto?")
-            a.informativeText = Idioma.menu("Há alguém conectado. A sessão será encerrada, e só dá para ligar de novo neste Mac.")
-            a.addButton(withTitle: Idioma.menu("Cancelar"))
-            a.addButton(withTitle: Idioma.menu("Desligar")).hasDestructiveAction = true
-            DispatchQueue.main.async { [self] in // depois de o menu fechar
+            a.messageText = Language.menu("Turn off remote access?")
+            a.informativeText = Language.menu("Someone is connected. The session will end, and access can only be turned on again at this Mac.")
+            a.addButton(withTitle: Language.menu("Cancel"))
+            a.addButton(withTitle: Language.menu("Turn Off")).hasDestructiveAction = true
+            DispatchQueue.main.async { [self] in // after the menu closes
                 NSApp.activate(ignoringOtherApps: true)
-                if a.runModal() == .alertSecondButtonReturn { aplicar(false) } else { menu.atualizar() }
+                if a.runModal() == .alertSecondButtonReturn { apply(false) } else { menu.sync() }
             }
             return
         }
-        aplicar(sim)
+        apply(yes)
     }
-    private func aplicar(_ sim: Bool) {
-        UserDefaults.standard.set(!sim, forKey: Self.chaveDesligado)
-        menu.ligado = sim
-        servidor.permitir(sim)
+    private func apply(_ yes: Bool) {
+        UserDefaults.standard.set(!yes, forKey: Self.offKey)
+        menu.enabled = yes
+        server.allow(yes)
     }
-    static func simbolo(_ e: Estado) -> String {
+    static func symbol(_ e: AppState) -> String {
         switch e {
-        case .conectado: "rectangle.fill.on.rectangle.fill"
-        case .desligado: "rectangle.on.rectangle.slash"
+        case .connected: "rectangle.fill.on.rectangle.fill"
+        case .off: "rectangle.on.rectangle.slash"
         default: "rectangle.on.rectangle"
         }
     }
-    /// Com alguem conectado o icone fica cheio, e desligado fica riscado: da para ver sem abrir o menu.
-    private func mostrar(_ e: Estado) {
-        menu.estado = e
-        item.button?.image = NSImage(systemSymbolName: Self.simbolo(e), accessibilityDescription: "Command Remote Desktop")
+    /// With someone connected the icon is filled, and when off it is crossed out: visible without opening the menu.
+    private func present(_ e: AppState) {
+        menu.state = e
+        item.button?.image = NSImage(systemSymbolName: Self.symbol(e), accessibilityDescription: "Command Remote Desktop")
     }
 
-    private func aoSinal(_ s: Int32, _ f: @escaping () -> Void) {
+    private func onSignal(_ s: Int32, _ f: @escaping () -> Void) {
         signal(s, SIG_IGN)
         let o = DispatchSource.makeSignalSource(signal: s, queue: .main)
         o.setEventHandler(handler: f)
         o.resume()
-        sinais.append(o)
+        signals.append(o)
     }
 
-    private func avisarSaida() {
-        guard desligando else { servidor.bloquearAoSair(); return } // ao reiniciar, a sessao acaba de qualquer jeito
-        desligando = false
-        servidor.despedir() // sem texto: quem mandou reiniciar ja sabe
+    private func notifyQuit() {
+        guard shuttingDown else { server.lockOnQuit(); return } // when restarting, the session ends anyway
+        shuttingDown = false
+        server.sayGoodbye() // no text: whoever asked for the restart already knows
     }
 
-    /// Clique no icone do Dock.
-    func applicationShouldHandleReopen(_ s: NSApplication, hasVisibleWindows: Bool) -> Bool { configurar(); return false }
-    private func configurar() { ajustes.abrir(menu.permitido() ? .conexao : .ajustes) }
+    /// Click on the Dock icon.
+    func applicationShouldHandleReopen(_ s: NSApplication, hasVisibleWindows: Bool) -> Bool { configure(); return false }
+    private func configure() { settings.open(menu.permitted() ? .connection : .settings) }
 
-    func applicationWillTerminate(_ n: Notification) { avisarSaida() }
+    func applicationWillTerminate(_ n: Notification) { notifyQuit() }
 
     func applicationDidFinishLaunching(_ n: Notification) {
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        menu.aoConfigurar = { [unowned self] in configurar() }
-        menu.aoLigar = { [unowned self] sim in ligar(sim) }
-        menu.aoSair = { NSApp.terminate(nil) }
-        Dock.aplicar()
-        NSApp.mainMenu = atalhosDaJanela()
+        menu.onConfigure = { [unowned self] in configure() }
+        menu.onSwitch = { [unowned self] yes in turnOn(yes) }
+        menu.onQuit = { NSApp.terminate(nil) }
+        Dock.apply()
+        NSApp.mainMenu = windowShortcuts()
         item.menu = menu.menu
-        mostrar(.iniciando)
-        #if !TESTE
-        boasVindas.abrirSePreciso()
+        present(.starting)
+        #if !TESTING
+        welcome.openIfNeeded()
         #endif
-        log("tela=\(CGPreflightScreenCaptureAccess()) acessibilidade=\(AXIsProcessTrusted())")
-        servidor.aoMudar = { e in DispatchQueue.main.async { self.mostrar(e) } }
-        #if !TESTE
-        if UserDefaults.standard.bool(forKey: Self.chaveDesligado) { menu.ligado = false; servidor.permitir(false) }
+        log("screen=\(CGPreflightScreenCaptureAccess()) accessibility=\(AXIsProcessTrusted())")
+        server.onChange = { e in DispatchQueue.main.async { self.present(e) } }
+        #if !TESTING
+        if UserDefaults.standard.bool(forKey: Self.offKey) { menu.enabled = false; server.allow(false) }
         #endif
-        servidor.iniciar()
-        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.willPowerOffNotification, object: nil, queue: .main) { [unowned self] _ in log("o Mac vai desligar ou reiniciar"); desligando = true }
-        aoSinal(SIGTERM) { [unowned self] in avisarSaida(); exit(1) }
-        #if TESTE
-        aoSinal(SIGUSR1) { [unowned self] in desligando = true }
-        var aberto = true; aoSinal(SIGINFO) { [unowned self] in aberto.toggle(); servidor.permitir(aberto) }
-        aoSinal(SIGUSR2) { NSApp.terminate(nil) }
+        server.start()
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.willPowerOffNotification, object: nil, queue: .main) { [unowned self] _ in log("the Mac is going to shut down or restart"); shuttingDown = true }
+        onSignal(SIGTERM) { [unowned self] in notifyQuit(); exit(1) }
+        #if TESTING
+        onSignal(SIGUSR1) { [unowned self] in shuttingDown = true }
+        var openFile = true; onSignal(SIGINFO) { [unowned self] in openFile.toggle(); server.allow(openFile) }
+        onSignal(SIGUSR2) { NSApp.terminate(nil) }
         #endif
     }
 }

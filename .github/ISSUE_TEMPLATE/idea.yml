@@ -1,0 +1,23 @@
+name: Idea / Ideia
+description: Suggest something new or better. / Sugira algo novo ou melhor.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: See the [roadmap](https://github.com/ehdu/command-remote-desktop/blob/main/ROADMAP.md) first. / Veja antes o [roadmap](https://github.com/ehdu/command-remote-desktop/blob/main/docs/pt-BR/ROADMAP.md).
+  - type: textarea
+    id: problem
+    attributes:
+      label: What do you want to do, and what gets in the way? / O que você quer fazer, e o que atrapalha?
+    validations: { required: true }
+  - type: textarea
+    id: idea
+    attributes:
+      label: How would it work? / Como funcionaria?
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Can you help? / Você pode ajudar?
+      options:
+        - label: I would like to work on it / Quero trabalhar nisso
+        - label: I can test it / Posso testar

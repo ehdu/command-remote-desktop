@@ -1,9 +1,0 @@
-#!/bin/bash
-# Abre o app na conta de quem instalou. Ele mesmo cria o servico e mostra as boas-vindas.
-dono=$(stat -f %Su /dev/console); id=$(id -u "$dono" 2>/dev/null) || exit 0
-casa=$(dscl . -read "/Users/$dono" NFSHomeDirectory | sed 's/^NFSHomeDirectory: //')
-# Uma copia antiga na pasta pessoal confundiria o macOS: vai para o Lixo.
-velho="$casa/Applications/Command Remote Desktop.app"
-[ -d "$velho" ] && sudo -u "$dono" mv "$velho" "$casa/.Trash/Command Remote Desktop $(date +%Y%m%d-%H%M%S).app"
-launchctl asuser "$id" sudo -u "$dono" open "/Applications/Command Remote Desktop.app"
-exit 0

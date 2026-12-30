@@ -1,0 +1,21 @@
+#!/bin/bash
+# Before replacing the app: closes the one that is open and leaves nobody without access by accident.
+owner=$(stat -f %Su /dev/console); id=$(id -u "$owner" 2>/dev/null) || exit 1
+[ "$id" -ge 500 ] || { echo "Sign in to your Mac account before installing."; exit 1; }
+home=$(dscl . -read "/Users/$owner" NFSHomeDirectory | sed 's/^NFSHomeDirectory: //')
+notice() { launchctl asuser "$id" sudo -u "$owner" osascript -e 'on run a' -e 'display alert (item 1 of a) message (item 2 of a) giving up after 60' -e 'end run' "$1" "$2" >/dev/null 2>&1; }
+# At each version, macOS asks on the Mac's screen whether the app may use the key stored in the keychain, and until someone answers the app accepts no connections.
+# If the signature changes too, it asks for the screen and keyboard permissions again. Either way, whoever is far away would lose access.
+for old in "/Applications/Command Remote Desktop.app" "$home/Applications/Command Remote Desktop.app"; do
+  [ -d "$old" ] || continue
+  if netstat -an -p tcp | grep -E '[.]25250 .*ESTABLISHED' >/dev/null; then
+    notice "Install while sitting at this Mac / Instale na frente deste Mac" "Someone is connected remotely. After updating, macOS asks a question on this Mac's screen, and nobody can connect until it is answered. End the connection and install again. Nothing was changed.
+
+Há alguém conectado à distância. Depois de atualizar, o macOS faz uma pergunta na tela deste Mac, e ninguém consegue se conectar até ela ser respondida. Encerre a conexão e instale de novo. Nada foi alterado."
+    echo "Someone is connected remotely: nothing was changed."; exit 1
+  fi
+done
+launchctl bootout "gui/$id/local.command-remote-desktop" 2>/dev/null
+for i in 1 2 3 4 5; do pgrep -x CommandRemote >/dev/null || break; sleep 1; done
+pkill -x CommandRemote 2>/dev/null
+exit 0

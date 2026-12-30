@@ -1,0 +1,46 @@
+name: Bug / Erro
+description: Something does not work. / Algo não funciona.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        English or Portuguese, as you prefer. / Em português ou inglês, como preferir.
+        Before opening, see [Troubleshooting](https://github.com/ehdu/command-remote-desktop/blob/main/docs/troubleshooting.md) / [Solução de problemas](https://github.com/ehdu/command-remote-desktop/blob/main/docs/pt-BR/troubleshooting.md).
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened? / O que aconteceu?
+      description: What you did, what you expected and what you saw. / O que você fez, o que esperava e o que viu.
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes:
+      label: App version / Versão do app
+      placeholder: 0.0.25
+    validations: { required: true }
+  - type: input
+    id: mac
+    attributes:
+      label: Mac model and macOS / Modelo do Mac e macOS
+      placeholder: Mac mini M4, macOS 27
+    validations: { required: true }
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version and graphics card / Versão do Windows e placa de vídeo
+      placeholder: Windows 11, Intel Iris Xe
+    validations: { required: true }
+  - type: dropdown
+    id: network
+    attributes:
+      label: Network / Rede
+      options: [Same network / Mesma rede, Tailscale, Another VPN / Outra VPN]
+    validations: { required: true }
+  - type: textarea
+    id: log
+    attributes:
+      label: Log / Registro
+      description: |
+        [Where the logs are](https://github.com/ehdu/command-remote-desktop/blob/main/docs/troubleshooting.md#log-files). **Remove IP addresses and names you do not want to show.** / **Tire endereços IP e nomes que não queira mostrar.**
+      render: text

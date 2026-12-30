@@ -12,14 +12,14 @@
     <RootNamespace>CommandRemoteDesktop</RootNamespace>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
-    <Version>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)../VERSAO').Trim())</Version>
+    <Version>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)../VERSION').Trim())</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>
   <ItemGroup>
-    <Using Include="CommandRemoteDesktop.Idioma" Static="true" />
-    <InternalsVisibleTo Include="Testes" />
+    <Using Include="CommandRemoteDesktop.Language" Static="true" />
+    <InternalsVisibleTo Include="Tests" />
     <EmbeddedResource Include="app.ico" LogicalName="app.ico" />
-    <EmbeddedResource Include="..\THIRD-PARTY-NOTICES.txt" LogicalName="licencas.txt" />
+    <EmbeddedResource Include="..\THIRD-PARTY-NOTICES.txt" LogicalName="notices.txt" />
     <PackageReference Include="NAudio.Wasapi" Version="2.2.1" />
     <PackageReference Include="Vortice.Direct3D11" Version="3.8.3" />
     <PackageReference Include="Vortice.DXGI" Version="3.8.3" />

@@ -1,4 +1,4 @@
-# Uma tag vX.Y.Z gera um RASCUNHO de release com o .exe. O .pkg e juntado a mao: ele leva um certificado que fica so no Mac de quem publica.
+# A vX.Y.Z tag creates a DRAFT release with the .exe. The .pkg is added by hand: see docs/releasing.md.
 name: Release
 on:
   push:
@@ -6,7 +6,8 @@ on:
 permissions:
   contents: read
 jobs:
-  rascunho:
+  draft:
+    name: Draft
     runs-on: windows-latest
     timeout-minutes: 20
     permissions:
@@ -14,25 +15,27 @@ jobs:
       id-token: write
       attestations: write
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: 10.0.x
-      - name: Conferir versao e separar as notas
-        run: ./.github/notas.ps1 -Tag $env:GITHUB_REF_NAME -Saida "$PWD/notas.md"
-      - name: Testes
-        run: dotnet test testes -c Release --filter "precisa!=placa"
-      - name: Gerar o .exe
-        run: ./windows/publicar.ps1 -Saida saida
-      # Prova de que o .exe saiu deste codigo. O GitHub so oferece isto de graca a repositorio publico.
-      - name: Atestado de origem
+      - name: Check the version and get the notes
+        run: ./.github/release-notes.ps1 -Tag $env:GITHUB_REF_NAME -Output "$PWD/notes.md"
+      - name: Test
+        run: dotnet test tests -c Release --filter "needs!=gpu"
+      - name: Build the .exe
+        run: ./windows/publish.ps1 -Output dist
+      # Proof that the .exe came from this code. GitHub offers it for free only to public repositories.
+      - name: Attest the origin
         if: ${{ !github.event.repository.private }}
-        uses: actions/attest-build-provenance@v3
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
-          subject-path: saida/*.exe
-      - name: Criar o rascunho
+          subject-path: dist/*.exe
+      - name: Create the draft
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create $env:GITHUB_REF_NAME "saida/Command Remote Desktop Connection.exe" THIRD-PARTY-NOTICES.txt --draft --verify-tag --title "Command Remote Desktop $($env:GITHUB_REF_NAME.TrimStart('v'))" --notes-file notas.md
+          gh release create $env:GITHUB_REF_NAME "dist/Command Remote Desktop Connection.exe" THIRD-PARTY-NOTICES.txt --repo $env:GITHUB_REPOSITORY --draft --verify-tag --title "Command Remote Desktop $($env:GITHUB_REF_NAME.TrimStart('v'))" --notes-file notes.md
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

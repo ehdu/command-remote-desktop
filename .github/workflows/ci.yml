@@ -1,40 +1,52 @@
+# Tests both sides on every pull request and on main.
 name: CI
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   windows:
+    name: Windows
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: 10.0.x
-      - name: Testes
-        run: dotnet test testes -c Release --filter "precisa!=placa"
-      - name: Gerar o .exe
-        run: ./windows/publicar.ps1 -Saida saida
-      - uses: actions/upload-artifact@v6
+      - name: Test
+        run: dotnet test tests -c Release --filter "needs!=gpu"
+      - name: Build the .exe
+        run: ./windows/publish.ps1 -Output dist
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows
-          path: saida
+          path: dist
           if-no-files-found: error
-  # O .pkg nao sai daqui: ele tem de levar sempre o mesmo certificado, que fica so no Mac de quem publica.
+          retention-days: 14
+  # The .pkg is not built here: it must always carry the same certificate, which stays only on the maintainer's Mac.
   mac:
+    name: Mac
     runs-on: macos-26
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v5
-      - name: Testes
-        run: bash mac/testar.sh
-      - name: Compilar
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test
+        run: bash mac/test.sh
+      - name: Build
         run: |
-          bash mac/criar-assinatura.sh
-          # Nesta maquina o codesign so acha o certificado se o chaveiro estiver na lista de busca.
+          bash mac/create-certificate.sh
+          # On this machine codesign only finds the certificate if the keychain is in the search list.
           security list-keychains -d user -s "$PWD/mac/assinatura.keychain-db" "$HOME/Library/Keychains/login.keychain-db"
-          bash mac/compilar.sh
-          test "$(plutil -extract CFBundleShortVersionString raw 'mac/build.noindex/Command Remote Desktop.app/Contents/Info.plist')" = "$(cat VERSAO)"
+          bash mac/build.sh
+          test "$(plutil -extract CFBundleShortVersionString raw 'mac/build.noindex/Command Remote Desktop.app/Contents/Info.plist')" = "$(cat VERSION)"

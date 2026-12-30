@@ -1,6 +1,7 @@
-# Gerados
+# Generated
 bin/
 obj/
+dist/
 pronto/
 mac/build/
 mac/build.noindex/
@@ -8,8 +9,8 @@ mac/build.noindex/
 .vs/
 .DS_Store
 
-# Desta maquina: nunca publicar
-# O certificado que assina o app do Mac, em qualquer pasta: com ele, outro app passaria por este.
+# Of this machine: never publish
+# The certificate that signs the Mac app, in any folder: with it, another app could pass as this one.
 assinatura.*
 *.keychain
 *.keychain-db

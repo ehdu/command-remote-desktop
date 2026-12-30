@@ -1,6 +1,6 @@
 # Roadmap
 
-[Português](ROADMAP.pt-BR.md)
+[Português](docs/pt-BR/ROADMAP.md)
 
 An order of intent, not a promise of dates. Have an opinion? Open an issue.
 
@@ -15,7 +15,7 @@ An order of intent, not a promise of dates. Have an opinion? Open an issue.
 - [ ] Wake a sleeping Mac
 - [ ] More languages
 - [ ] Signed Windows app, through a free programme for open source
-- [ ] Installation with `winget`, and proof of where each download was built, once the repository is public
+- [ ] Installation with `winget`
 - [ ] Automatic updates, after the signatures
 
 ## Committed: the Apple signature

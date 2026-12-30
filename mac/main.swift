@@ -1,16 +1,16 @@
-// Command Remote Desktop - parte do Mac: transmite a tela em HEVC e recebe mouse, teclado e texto copiado.
-// Aqui fica so a partida. Cada parte esta no seu arquivo.
+// Command Remote Desktop - Mac side: streams the screen in HEVC and receives mouse, keyboard and copied text.
+// Only the start-up is here. Each part is in its own file.
 import AppKit
 
-#if !TESTE
-if Servico.assumir() { exit(0) }
-Servico.apararRegistro()
+#if !TESTING
+if LaunchService.takeOver() { exit(0) }
+LaunchService.trimLog()
 #endif
 let app = NSApplication.shared
-#if TESTE
-rodarTestes()
+#if TESTING
+runTests()
 #endif
-let delegado = App()
-app.delegate = delegado
+let appDelegate = App()
+app.delegate = appDelegate
 app.setActivationPolicy(.accessory)
 app.run()

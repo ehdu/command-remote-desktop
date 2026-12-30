@@ -1,0 +1,9 @@
+#!/bin/bash
+# Opens the app in the account of whoever installed it. The app itself creates the service and shows the welcome screens.
+owner=$(stat -f %Su /dev/console); id=$(id -u "$owner" 2>/dev/null) || exit 0
+home=$(dscl . -read "/Users/$owner" NFSHomeDirectory | sed 's/^NFSHomeDirectory: //')
+# An old copy in the home folder would confuse macOS: it goes to the Trash.
+old="$home/Applications/Command Remote Desktop.app"
+[ -d "$old" ] && sudo -u "$owner" mv "$old" "$home/.Trash/Command Remote Desktop $(date +%Y%m%d-%H%M%S).app"
+launchctl asuser "$id" sudo -u "$owner" open "/Applications/Command Remote Desktop.app"
+exit 0
