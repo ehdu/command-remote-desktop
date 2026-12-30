@@ -9,8 +9,14 @@ mac/build.noindex/
 .DS_Store
 
 # Desta maquina: nunca publicar
-mac/assinatura.senha
-mac/assinatura.keychain-db
+# O certificado que assina o app do Mac, em qualquer pasta: com ele, outro app passaria por este.
+assinatura.*
+*.keychain
+*.keychain-db
+*.p12
+*.pfx
+*.pem
+*.key
 mac/registro.txt
 mac/*.log
 mac/icone-local.png

@@ -163,6 +163,7 @@ Com o app fixado na barra de tarefas, clique nele com o botão direito para ver 
 | | Apagar o monitor do Mac | Deixa o monitor preto enquanto você usa |
 | | Tema do aplicativo | Igual ao Windows, claro ou escuro |
 | | Avisar de versão nova | Pergunta ao GitHub uma vez por dia e mostra um link. Não instala nada |
+| | Remover este computador | Apaga do PC o endereço, a senha e as opções salvas daquele Mac |
 
 ## Quando não há ninguém perto do Mac
 

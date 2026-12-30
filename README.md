@@ -163,6 +163,7 @@ With the app pinned to the taskbar, right-click it to see your recent Macs. One 
 | | Black out the Mac's monitor | Keep it black while you use the Mac |
 | | App theme | Same as Windows, light or dark |
 | | Tell me about new versions | Asks GitHub once a day and shows a link. Installs nothing |
+| | Remove this computer | Deletes the saved address, password and options of that Mac from the PC |
 
 ## Using a Mac that nobody is near
 
