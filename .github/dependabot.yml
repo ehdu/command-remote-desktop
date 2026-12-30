@@ -12,3 +12,7 @@ updates:
     cooldown: { default-days: 7 }
     groups:
       nuget: { patterns: ['*'] }
+    ignore:
+      # Version 3 changed how sound is played: windows/MacSound.cs has to be rewritten first.
+      - dependency-name: NAudio.Wasapi
+        update-types: ['version-update:semver-major']
