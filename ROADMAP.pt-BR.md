@@ -5,7 +5,6 @@
 É uma ordem de intenção, não uma promessa de datas. Tem uma opinião? Abra uma issue.
 
 ## Próximos
-- [ ] Primeiros downloads prontos: o `.exe` e o `.pkg`, com o SHA-256 de cada um
 - [ ] Resolução que acompanha o tamanho da janela
 - [ ] **Duas telas**, cada uma no seu monitor ou na sua janela
 
@@ -29,6 +28,7 @@ Isso vai ser feito. Ainda não foi por um único motivo: custo. A Apple cobra US
 - Microfone do PC no Mac
 
 ## Feito
+- [x] Downloads prontos: o `.exe` e o `.pkg`, com o SHA-256 de cada um
 - [x] Você escolhe se o Mac bloqueia na hora ou espera quando a rede cai
 - [x] O app do Windows avisa quando há uma versão nova
 - [x] O Mac é bloqueado mesmo se o app dele fechar ou cair no meio de uma sessão

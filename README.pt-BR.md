@@ -54,32 +54,42 @@ O Command Remote Desktop tem duas partes: um app pequeno no **Mac** que você qu
 |---|---|---|
 | Sistema | macOS 14 ou mais novo, chip Apple | Windows 10 ou 11, 64 bits |
 | Rede | A mesma rede, ou uma VPN como o Tailscale | A mesma |
-| Para compilar | Ferramentas de linha de comando do Xcode | [SDK do .NET 10](https://dotnet.microsoft.com/download) |
 | Testado em | macOS 27, Mac mini M4 e M6 | Windows 11 |
 
 A placa de vídeo do PC precisa decodificar HEVC. Quase todas as dos últimos dez anos fazem isso; algumas também pedem as *Extensões de Vídeo HEVC* da Microsoft Store.
 
 ## Instalar
 
-Veja se já há arquivos prontos em [Releases](https://github.com/ehdu/command-remote-desktop/releases). Se houver, siga o quadro abaixo; se não, ou se preferir, compile cada lado uma vez, como nos passos 1 e 2.
+Baixe os dois arquivos da [versão mais recente](https://github.com/ehdu/command-remote-desktop/releases/latest): o `.pkg` para o Mac e o `.exe` para o Windows.
+
+### 1. No Mac
+
+1. Abra o `.pkg`. O macOS diz que não conseguiu verificá-lo: feche o aviso, vá em **Ajustes do Sistema → Privacidade e Segurança** e clique em **Abrir Mesmo Assim**.
+2. Siga o instalador. No fim o app abre e mostra as duas permissões que você precisa liberar: **Gravação de Tela e do Áudio do Sistema** e **Acessibilidade**.
+3. Se o macOS perguntar sobre uma chave do chaveiro, digite a senha do Mac e clique em **Permitir Sempre**.
+
+### 2. No Windows
+
+Abra o `.exe`. Não há nada para instalar. Se o Windows mostrar um aviso, clique em **Mais informações → Executar assim mesmo**.
+
+### 3. Conectar
+
+1. No Mac, clique no ícone do app na barra de menus e em **Configurar**. A aba **Conexão** mostra o endereço e o **código deste Mac**.
+2. No Windows, digite esse endereço e o seu **usuário e senha do Mac**, e clique em **Conectar**.
+3. Na primeira vez, compare o código nas duas telas e só continue se forem iguais.
+
+**Fora de casa**, use o Tailscale ou outra VPN nos dois computadores. Não abra a porta no roteador: o app recusa quem vem direto da internet.
 
 <details>
-<summary><b>Com os arquivos prontos</b>: os avisos que aparecem e o que fazer</summary>
+<summary><b>Atualizar</b></summary>
 
-Os arquivos ainda não têm as assinaturas pagas da Apple e da Microsoft. A da Apple [vai ser feita](ROADMAP.pt-BR.md#compromisso-a-assinatura-da-apple); por enquanto, o projeto não pode pagar. Até lá, os dois sistemas avisam na primeira vez. Baixe só da página de Releases deste repositório.
+Baixe os arquivos novos e abra do mesmo jeito. No Mac, encerre antes a conexão remota e fique na frente dele: a pergunta do chaveiro pode voltar, e ninguém se conecta até ela ser respondida.
+</details>
 
-**No Mac**, sentado na frente dele:
-1. Abra o `.pkg`. O macOS diz que não conseguiu verificar o arquivo: feche o aviso.
-2. Vá em **Ajustes do Sistema → Privacidade e Segurança**, desça até o fim e clique em **Abrir Mesmo Assim**.
-3. Siga o instalador. No fim o app abre e leva você às permissões.
-4. Se o macOS perguntar se o app pode usar uma chave do chaveiro, digite a senha do Mac e clique em **Permitir Sempre**, e não em **Permitir**.
+<details>
+<summary><b>Por que aparecem avisos, e como conferir os arquivos</b></summary>
 
-**Ao atualizar**, encerre a conexão remota e fique na frente do Mac: essa pergunta pode voltar a cada versão, e ninguém se conecta até ela ser respondida.
-
-**No Windows:**
-1. Abra o `.exe`. Se aparecer "O Windows protegeu o computador", clique em **Mais informações → Executar assim mesmo**.
-
-**Para conferir um arquivo**, compare o SHA-256 dele com o publicado na versão:
+Os arquivos ainda não têm as assinaturas pagas da Apple e da Microsoft. A da Apple [vai ser feita](ROADMAP.pt-BR.md#compromisso-a-assinatura-da-apple). Baixe só deste repositório e compare o SHA-256 com o que aparece na versão:
 
 ```powershell
 Get-FileHash "Command Remote Desktop Connection.exe"
@@ -87,31 +97,22 @@ Get-FileHash "Command Remote Desktop Connection.exe"
 ```bash
 shasum -a 256 "Command Remote Desktop.pkg"
 ```
-
-Se você já usava uma cópia compilada por você, o Mac pede as permissões de novo ao passar para o `.pkg`, porque a assinatura é outra.
 </details>
 
-### 1. No Mac
+<details>
+<summary><b>Compilar você mesmo</b></summary>
+
+No Mac, com as ferramentas de linha de comando do Xcode (`xcode-select --install`):
 
 ```bash
-xcode-select --install        # só se ainda não tiver as ferramentas
 git clone https://github.com/ehdu/command-remote-desktop.git
 cd command-remote-desktop/mac
 bash instalar.sh
 ```
 
-O Command Remote Desktop abre e leva você a cada permissão, em **Ajustes do Sistema → Privacidade e Segurança**:
+Não apague a pasta: as atualizações saem dela, e nela fica o certificado que faz o macOS lembrar das permissões. Para gerar um `.pkg`, rode `bash empacotar.sh`. Ao trocar entre a sua compilação e o `.pkg` da versão publicada, o Mac pede as permissões de novo.
 
-1. **Gravação de Tela e do Áudio do Sistema**, para mostrar a tela e tocar o som
-2. **Acessibilidade**, para usar o mouse e o teclado
-
-Se o macOS pedir para encerrar e reabrir o app, aceite. Se perguntar se o app pode usar uma chave do chaveiro, clique em **Permitir Sempre**; isso pode voltar a cada atualização, então atualize na frente do Mac.
-
-Não apague a pasta clonada: o app grava o registro nela, e as atualizações saem dela. O instalador cria ali um certificado local, para o macOS manter as permissões quando você atualizar.
-
-**Prefere um instalador?** Rode `bash empacotar.sh` no lugar de `instalar.sh`. Ele gera `build.noindex/Command Remote Desktop.pkg`, que põe o app em Aplicativos e abre as mesmas telas. O pacote não tem a assinatura paga da Apple: na primeira vez, libere em **Privacidade e Segurança**. Instale na frente do Mac; com alguém conectado à distância, o instalador não continua.
-
-### 2. No Windows
+No Windows, com o [SDK do .NET 10](https://dotnet.microsoft.com/download):
 
 ```powershell
 git clone https://github.com/ehdu/command-remote-desktop.git
@@ -119,88 +120,93 @@ cd command-remote-desktop\windows
 powershell -ExecutionPolicy Bypass -File publicar.ps1
 ```
 
-Abra `Command Remote Desktop Connection.exe`, dentro de `pronto`. É um arquivo só, então pode copiar para onde quiser. O app não é assinado: o Windows pode avisar na primeira vez que você abrir uma cópia vinda de outro computador.
+O `.exe` fica na pasta `pronto`.
+</details>
 
-### 3. Conectar
+## Usar
 
-1. No Mac, clique no ícone do app na barra de menus e em **Configurar**. A aba **Conexão** mostra o endereço e o **código deste Mac**. A chave no alto do menu liga e desliga o acesso remoto.
-2. No Windows, digite esse endereço e o seu **usuário e senha do Mac**.
-3. Clique em **Conectar**. Na primeira vez, compare o código da tela com o do Mac e só continue se forem iguais.
+- **Dê um nome a cada Mac** em **Mostrar opções → Geral**. Depois é só digitar o nome no lugar do endereço.
+- **Fixe o app na barra de tarefas** e clique nele com o botão direito para ver os Macs recentes. Um clique já conecta, se a senha estiver salva.
+- **Ligue ou desligue o acesso remoto** na chave do alto do menu do app, no Mac.
 
-Para usar o Mac de fora de casa, use o Tailscale ou outra VPN. Não abra a porta no roteador: o app recusa quem vem direto da internet.
-
-Para não decorar endereços, abra **Mostrar opções → Exibição** e dê um nome ao Mac. Ele aparece junto do endereço e no título da janela, e você também pode digitá-lo no lugar do endereço.
-
-Com o app fixado na barra de tarefas, clique nele com o botão direito para ver os Macs recentes. Um clique já conecta, se a senha estiver salva.
-
-## Teclado
+### Teclado
 
 | No Windows | No Mac |
 |---|---|
-| `Ctrl` esquerdo | `⌘ Command` |
-| Tecla `Windows` | `⌘ Command` |
+| `Ctrl` esquerdo ou tecla `Windows` | `⌘ Command` |
 | `Ctrl` direito | `⌃ Control` |
 | `Alt` | `⌥ Option` |
-| `Alt+Tab` | Troca de programa (`⌘Tab`) |
-| `Ctrl+Tab` | Próxima aba |
+| `Alt+Tab` | Troca de programa |
 | `Win+Espaço` | Spotlight |
 | `Win+Ctrl+Q` | Bloqueia o Mac |
-| `Ctrl+Alt+Enter` | Entra e sai da tela cheia (fica no app) |
+| `Ctrl+Alt+Enter` | Entra e sai da tela cheia |
 
-## Opções
+<details>
+<summary><b>Todas as opções</b></summary>
 
 | Aba | Opção | Para que serve |
 |---|---|---|
 | Geral | Nome deste Mac | Aparece junto do endereço e no título da janela |
-| | Remover este computador | Apaga do PC o endereço, a senha e as opções salvas daquele Mac |
-| Exibição | Resolução | Tamanho da mesa do Mac, ou "Manter a que o Mac já usa" |
-| | Escala | Aumenta letras, menus e janelas do Mac, sem perder nitidez. O padrão é a escala do seu Windows |
-| | Abrir em tela cheia | Já começa em tela cheia; aí o botão de maximizar volta para ela |
-| | Qualidade | Automática (acompanha a internet, de 2 a 80 Mbps), máxima (80 Mbps), equilibrada (25) ou economia de dados (6) |
-| Recursos Locais | Combinações de tecla | Para onde vão as combinações de tecla do Windows |
-| | Área de transferência | Compartilha textos, imagens e arquivos copiados |
+| | Remover este computador | Apaga do PC o endereço, a senha e as opções daquele Mac |
+| Exibição | Resolução | Tamanho da tela do Mac, ou a que ele já usa |
+| | Escala | Letras, menus e janelas maiores, sem perder nitidez |
+| | Abrir em tela cheia | Já começa em tela cheia |
+| | Qualidade | Automática, máxima, equilibrada ou economia de dados |
+| Recursos Locais | Combinações de tecla | Onde agem o `Alt+Tab` e a tecla Windows |
+| | Área de transferência | Copia textos, imagens e arquivos entre os dois |
 | | Som do Mac | Toca o som do Mac no PC |
-| Privacidade | Bloquear ao desconectar | Fechar a janela bloqueia o Mac na hora. Se a rede cair, ele também pode bloquear na hora, ou esperar 1 ou 5 minutos você voltar. "Nunca bloquear" desliga |
+| Privacidade | Bloquear ao desconectar | Fechar a janela bloqueia o Mac na hora. Se a rede cair, ele pode esperar você por 1 ou 5 minutos |
 | | Apagar o monitor do Mac | Deixa o monitor preto enquanto você usa |
 | Aplicativo | Tema do aplicativo | Igual ao Windows, claro ou escuro |
-| | Avisar de versão nova | Pergunta ao GitHub uma vez por dia e mostra um link. Não instala nada |
+| | Avisar de versão nova | Pergunta ao GitHub uma vez por dia. Não instala nada |
+</details>
 
-## Quando não há ninguém perto do Mac
-
-- Desligue o repouso automático do Mac e mande ele religar depois de uma queda de energia: `sudo pmset -a sleep 0 autorestart 1`.
-- Depois de reiniciar, o app só abre quando a sessão do usuário abre. Isso pede o **início de sessão automático**, que o macOS não permite com o **FileVault** ligado. Sem o FileVault o disco deixa de ser cifrado: pese o que importa mais para você.
-- Tenha um segundo caminho, como o SSH, até confiar na configuração.
-
-## Se algo não funcionar
+## Ajuda
 
 | Problema | Tente |
 |---|---|
-| "O Mac não respondeu" | Veja se os dois estão na mesma rede, ou no Tailscale, e se o Command Remote Desktop aparece na barra de menus do Mac |
-| A tela aparece, mas o mouse não age | Libere o Command Remote Desktop em Acessibilidade |
-| Ele pede a Gravação de Tela | Libere, feche e abra o Command Remote Desktop |
-| Depois de atualizar ou reiniciar o app, o Mac não responde | Veja se há uma pergunta do chaveiro na tela do Mac e clique em **Permitir Sempre** |
+| "O Mac não respondeu" | Veja se os dois estão na mesma rede ou VPN, e se o app aparece na barra de menus do Mac |
+| Parou de responder depois de atualizar ou reiniciar | Procure uma pergunta do chaveiro na tela do Mac e clique em **Permitir Sempre** |
+| O mouse não age | Libere o app em Acessibilidade, no Mac |
+| Ele pede a Gravação de Tela | Libere, feche e abra o app no Mac |
 | "Muitas tentativas" | Foram cinco senhas erradas: espere cinco minutos |
-| "Não é o Mac que você conhece" | O endereço agora é de outro computador, ou o Mac foi reinstalado. Só no segundo caso, remova o computador em **Geral** e confira o código de novo |
-| Outra coisa | Registros: `mac/registro.txt` no Mac (com o instalador, `~/Library/Logs/Command Remote Desktop.log`) e `%LOCALAPPDATA%\CommandRemoteDesktop` no Windows |
+| "Não é o Mac que você conhece" | O endereço é de outro computador, ou o Mac foi reinstalado. Só no segundo caso, remova-o em **Geral** e confira o código de novo |
 
-## Limites de hoje
+<details>
+<summary><b>Quando não há ninguém perto do Mac</b></summary>
 
-- Uma pessoa por vez, na conta que está aberta no Mac
-- Uma tela só
-- A tela virtual usa uma API privada do macOS, e uma versão futura pode quebrá-la. Nesse caso ainda dá para usar a resolução do próprio Mac
-- A identidade do Mac também depende de uma função não documentada do macOS. Se ela sumir, o app não aceita conexões até ser atualizado: tenha um segundo caminho antes de atualizar o macOS
+- Mantenha-o acordado e faça-o religar depois de uma queda de energia: `sudo pmset -a sleep 0 autorestart 1`.
+- Depois de reiniciar, o app só abre quando a sessão do usuário abre. Isso pede o **início de sessão automático**, que o macOS não permite com o **FileVault** ligado. Sem o FileVault o disco não é cifrado: pese o que importa mais para você.
+- Tenha um segundo caminho, como o SSH.
+</details>
 
-## Desinstalar
+<details>
+<summary><b>Limites de hoje</b></summary>
+
+- Uma pessoa por vez, na conta que está aberta no Mac, e uma tela só.
+- A tela virtual e a identidade do Mac usam funções do macOS que a Apple não documenta. Uma versão futura pode quebrá-las: sem a primeira, a resolução do próprio Mac continua funcionando; sem a segunda, o app não aceita conexões até ser atualizado.
+</details>
+
+<details>
+<summary><b>Registros</b></summary>
+
+- Mac: `~/Library/Logs/Command Remote Desktop.log`, ou `mac/registro.txt` se você mesmo compilou.
+- Windows: `%LOCALAPPDATA%\CommandRemoteDesktop`.
+</details>
+
+<details>
+<summary><b>Desinstalar</b></summary>
 
 No Mac:
 
 ```bash
 launchctl bootout gui/$UID/local.command-remote-desktop
 rm ~/Library/LaunchAgents/local.command-remote-desktop.plist
-rm -r ~/Applications/"Command Remote Desktop.app"   # com o instalador: sudo rm -r "/Applications/Command Remote Desktop.app"
+sudo rm -r "/Applications/Command Remote Desktop.app"
 ```
 
-Depois apague a pasta clonada. No Windows, apague o `.exe` e a pasta `%LOCALAPPDATA%\CommandRemoteDesktop`.
+Se você mesmo compilou, o app está em `~/Applications`: apague-o ali, e também a pasta clonada. No Windows, apague o `.exe` e a pasta `%LOCALAPPDATA%\CommandRemoteDesktop`.
+</details>
 
 ## Como funciona
 

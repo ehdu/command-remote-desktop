@@ -5,7 +5,6 @@
 An order of intent, not a promise of dates. Have an opinion? Open an issue.
 
 ## Next
-- [ ] First ready-made downloads: the `.exe` and the `.pkg`, each with its SHA-256
 - [ ] Resolution that follows the window when you resize it
 - [ ] **Two displays**, each on its own monitor or in its own window
 
@@ -29,6 +28,7 @@ This will be done. It is not done now for one reason only: cost. Apple charges U
 - Microphone from the PC to the Mac
 
 ## Done
+- [x] Ready-made downloads: the `.exe` and the `.pkg`, each with its SHA-256
 - [x] You choose whether the Mac locks at once or waits when the network drops
 - [x] The Windows app tells you when there is a new version
 - [x] The Mac is locked even if its app quits or crashes during a session
